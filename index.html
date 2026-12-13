@@ -87,6 +87,31 @@
         .btn-3d:active {
             transform: translateY(3px);
         }
+        /* Warm tactile board-game tabletop surface */
+        .board-tabletop {
+            background-color: #FFFBF4;
+            background-image: radial-gradient(rgba(176, 152, 118, 0.16) 1.2px, transparent 1.2px);
+            background-size: 18px 18px;
+        }
+        @keyframes pawnRingPulse {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            70% { transform: scale(1.65); opacity: 0; }
+            100% { transform: scale(1.65); opacity: 0; }
+        }
+        @keyframes pawnBob {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3.5px); }
+        }
+        .pawn-active-ring {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pawnRingPulse 1.8s ease-out infinite;
+        }
+        .pawn-active-bob {
+            transform-box: fill-box;
+            transform-origin: bottom center;
+            animation: pawnBob 1.9s ease-in-out infinite;
+        }
         /* Custom scrollbar for review list */
         ::-webkit-scrollbar {
             width: 6px;
@@ -439,14 +464,20 @@
                 </div>
             </div>
 
-            <!-- Current Standings Mini-Board -->
-            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
-                <div class="flex items-center justify-between mb-2.5 px-1">
-                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">לוח התקדמות ותחנות</span>
-                    <span class="text-xs font-bold text-amber-dark bg-amber-light px-2.5 py-0.5 rounded-full">יעד: <span id="preturn-target">30</span> משבצות</span>
+            <!-- Current Standings Snake Board -->
+            <div class="board-tabletop rounded-3xl p-4 card-shadow border-2 border-[#E9DFCE]">
+                <div class="flex items-center justify-between gap-2 mb-2 px-1 flex-wrap">
+                    <span class="font-display font-black text-base text-ink flex items-center gap-1.5">
+                        <span>🐍</span>
+                        <span>לוח המשחק</span>
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold text-amber-dark bg-amber-light border border-amber/40 px-2.5 py-0.5 rounded-full">⭐ גניבה</span>
+                        <span class="text-[11px] font-bold text-coral-dark bg-coral-light border border-coral/30 px-2.5 py-0.5 rounded-full">🏆 עד <span id="preturn-target">30</span></span>
+                    </div>
                 </div>
                 <div id="preturn-scoreboard" class="space-y-3">
-                    <!-- Dynamic board track & team tokens -->
+                    <!-- Dynamic snake board & team pawns -->
                 </div>
             </div>
 
@@ -599,14 +630,20 @@
                 </div>
             </div>
 
-            <!-- Updated Overall Scoreboard -->
-            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100">
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="font-display font-bold text-base text-ink">טבלת ניקוד כללית</h3>
-                    <span class="text-xs font-bold text-slate-500">יעד: <span id="review-target">30</span> נק׳</span>
+            <!-- Updated Overall Snake Board -->
+            <div class="board-tabletop rounded-3xl p-4 sm:p-5 card-shadow border-2 border-[#E9DFCE]">
+                <div class="flex items-center justify-between gap-2 mb-2 px-1 flex-wrap">
+                    <h3 class="font-display font-black text-base text-ink flex items-center gap-1.5">
+                        <span>🐍</span>
+                        <span>מיקום על הלוח</span>
+                    </h3>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold text-amber-dark bg-amber-light border border-amber/40 px-2.5 py-0.5 rounded-full">⭐ גניבה</span>
+                        <span class="text-[11px] font-bold text-coral-dark bg-coral-light border border-coral/30 px-2.5 py-0.5 rounded-full">🏆 עד <span id="review-target">30</span></span>
+                    </div>
                 </div>
                 <div id="review-scoreboard" class="space-y-3">
-                    <!-- Dynamic progress bars -->
+                    <!-- Dynamic snake board with live turn movement preview -->
                 </div>
             </div>
 
@@ -678,10 +715,19 @@
                 </div>
             </div>
 
-            <!-- Live Scoreboard Strip -->
-            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
-                <div id="spec-scoreboard" class="grid grid-cols-2 gap-2.5">
-                    <!-- Dynamic team score cards -->
+            <!-- Live Snake Board & Team Pawns -->
+            <div class="board-tabletop rounded-3xl p-4 card-shadow border-2 border-[#E9DFCE] space-y-2.5">
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                    <span class="font-display font-black text-sm text-ink flex items-center gap-1.5">
+                        <span>🐍</span>
+                        <span>לוח המשחק</span>
+                    </span>
+                    <button id="btn-spec-toggle-board" type="button" onclick="toggleSpectatorBoard()" class="hidden text-xs font-bold text-teal-dark bg-white hover:bg-teal-light/50 border border-teal/30 px-3 py-1 rounded-full shadow-sm transition">
+                        הצג לוח 🐍
+                    </button>
+                </div>
+                <div id="spec-scoreboard" class="space-y-2.5">
+                    <!-- Dynamic snake board & team pawn chips -->
                 </div>
             </div>
 
@@ -1164,6 +1210,7 @@
             roomCode: null,
             unsubscribeRoom: null,
             spectatorTimerInterval: null,
+            spectatorBoardExpanded: null, // null = auto (open on preturn/review, compact on active turn)
             lastKnownTurnPhase: null,
             lastKnownWordsCount: 0,
             teams: [
@@ -2099,7 +2146,10 @@
 
             document.getElementById('spec-round-number').textContent = state.roundNumber;
             document.getElementById('spec-target-score').textContent = state.settings.targetScore;
-            renderSpectatorScoreboard();
+            if (phase !== state.lastKnownTurnPhase) {
+                state.spectatorBoardExpanded = null;
+            }
+            renderSpectatorScoreboard(phase);
 
             const elPreturn = document.getElementById('spec-state-preturn');
             const elTurn = document.getElementById('spec-state-turn');
@@ -2286,31 +2336,44 @@
             }
         }
 
-        function renderSpectatorScoreboard() {
-            const container = document.getElementById('spec-scoreboard');
-            container.innerHTML = '';
+        function toggleSpectatorBoard() {
+            const isActiveTurnPhase = ['turn', 'lastword', 'stealstation'].includes(state.lastKnownTurnPhase);
+            const currentlyOpen = state.spectatorBoardExpanded !== null
+                ? state.spectatorBoardExpanded
+                : !isActiveTurnPhase;
+            state.spectatorBoardExpanded = !currentlyOpen;
+            renderSpectatorScoreboard(state.lastKnownTurnPhase || 'preturn');
+        }
+
+        function renderSpectatorScoreboard(phase = state.lastKnownTurnPhase || 'preturn') {
             const target = state.settings.targetScore;
+            const isActiveTurnPhase = ['turn', 'lastword', 'stealstation'].includes(phase);
+            const showSnake = state.spectatorBoardExpanded !== null
+                ? state.spectatorBoardExpanded
+                : !isActiveTurnPhase;
 
-            state.teams.forEach((team, idx) => {
-                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
-                const isCurrent = idx === state.currentTeamIndex;
-                const pct = Math.max(0, Math.min(100, (team.score / target) * 100));
+            const toggleBtn = document.getElementById('btn-spec-toggle-board');
+            if (toggleBtn) {
+                if (isActiveTurnPhase) {
+                    toggleBtn.classList.remove('hidden');
+                    toggleBtn.textContent = showSnake ? 'הסתר לוח ▲' : 'הצג לוח 🐍';
+                } else {
+                    toggleBtn.classList.add('hidden');
+                }
+            }
 
-                const card = document.createElement('div');
-                card.className = `p-3 rounded-2xl border ${isCurrent ? 'bg-cream border-slate-300 shadow-sm' : 'bg-slate-50/70 border-slate-100'}`;
-                card.innerHTML = `
-                    <div class="flex items-center justify-between gap-1 mb-1.5">
-                        <div class="flex items-center gap-1.5 truncate">
-                            <span class="w-2.5 h-2.5 rounded-full ${color.bg} shrink-0"></span>
-                            <span class="font-bold text-sm text-ink truncate">${escapeHtml(team.name)}</span>
-                        </div>
-                        <span class="font-display font-black text-base ${color.text} shrink-0">${team.score}</span>
-                    </div>
-                    <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
-                        <div class="h-full ${color.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-                    </div>
-                `;
-                container.appendChild(card);
+            const teamsData = state.teams.map((team, idx) => ({
+                ...team,
+                teamNum: idx + 1,
+                displayScore: Math.max(0, Number(team.score) || 0),
+                isCurrent: idx === state.currentTeamIndex
+            }));
+
+            renderSnakeBoard('spec-scoreboard', {
+                teams: teamsData,
+                target,
+                showSnake,
+                showPreviewHops: false
             });
         }
 
@@ -2687,79 +2750,393 @@
             }
         }
 
-        function renderScoreBars(containerId) {
-            const container = document.getElementById(containerId);
-            container.innerHTML = '';
-            const target = state.settings.targetScore;
+        /**
+         * Friendly Numbered Snake Board Renderer (SVG winding snake + tactile game pawns)
+         */
+        function computeSnakeGeometry(target) {
+            const W = 600;
+            const R = target <= 20 ? 5 : target <= 40 ? 6 : 7;
+            const cycle = R + 1;
+            const outerPad = 58;
+            const r = R >= 7 ? 38 : (R === 6 ? 43 : 48);
+            const rowGap = r * 2;
+            const xLeft = outerPad + r;
+            const xRight = W - outerPad - r;
+            const span = xRight - xLeft;
+            const topPad = R >= 7 ? 62 : 66;
+            const bottomPad = R >= 7 ? 50 : 54;
+            const stoneR = R >= 7 ? 20 : (R === 6 ? 23 : 26);
+            const bodyWidth = R >= 7 ? 48 : (R === 6 ? 54 : 60);
+            const innerWidth = R >= 7 ? 39 : (R === 6 ? 44 : 50);
+            const fontSize = R >= 7 ? 17 : (R === 6 ? 20 : 23);
 
-            // Visual Steal-Station Board Track Strip
-            const trackWrapper = document.createElement('div');
-            trackWrapper.className = 'bg-cream border border-slate-200/80 rounded-2xl p-3 space-y-2';
+            const nodes = [];
+            for (let i = 0; i <= target; i++) {
+                const row = Math.floor(i / cycle);
+                const pos = i % cycle;
+                const goingLeft = (row % 2 === 0);
+                const yRow = topPad + row * rowGap;
 
-            const squaresHtml = [];
-            for (let sq = 1; sq <= target; sq++) {
-                const isSteal = isStealSquare(sq, target);
-                const isFinish = sq === target;
-                const teamsHere = state.teams.filter(t => Math.min(target, t.score) === sq);
-
-                let bgClass = 'bg-white border-slate-200 text-slate-400';
-                let label = sq;
-                if (isFinish) {
-                    bgClass = 'bg-coral text-white border-coral font-black';
-                    label = '🏆';
-                } else if (isSteal) {
-                    bgClass = 'bg-amber-light border-amber text-amber-dark font-black';
-                    label = '⭐';
+                let x, y;
+                if (pos < R) {
+                    const frac = pos / (R - 1);
+                    x = goingLeft ? (xRight - frac * span) : (xLeft + frac * span);
+                    y = yRow;
+                } else {
+                    x = goingLeft ? (xLeft - r) : (xRight + r);
+                    y = yRow + r;
                 }
-
-                const dotsHtml = teamsHere.map(t => {
-                    const c = TEAM_COLORS[t.colorIdx % TEAM_COLORS.length];
-                    return `<span class="w-2.5 h-2.5 rounded-full ${c.bg} ring-2 ring-white shadow-sm" title="${escapeHtml(t.name)}"></span>`;
-                }).join('');
-
-                squaresHtml.push(`
-                    <div class="relative flex flex-col items-center justify-center h-8 rounded-lg border text-[10px] ${bgClass}" title="${isSteal ? `משבצת ${sq}: תחנת גניבה (5 כרטיסיות)` : `משבצת ${sq}`}">
-                        <span>${label}</span>
-                        ${dotsHtml ? `<div class="absolute -bottom-1.5 flex items-center gap-0.5">${dotsHtml}</div>` : ''}
-                    </div>
-                `);
+                nodes.push({ sq: i, x, y, row, pos, goingLeft, isBend: pos === R });
             }
 
-            const colsCount = target <= 20 ? 10 : target <= 30 ? 10 : 10;
-            trackWrapper.innerHTML = `
-                <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                    <span>מסלול הלוח (⭐ = תחנת גניבה של 5 כרטיסיות)</span>
-                    <span>התחלה: 0</span>
-                </div>
-                <div class="grid grid-cols-${colsCount} gap-1.5 pt-0.5 pb-1">
-                    ${squaresHtml.join('')}
-                </div>
+            // Build seamless C1-continuous SVG path along the snake's spine
+            let d = `M ${nodes[0].x.toFixed(1)} ${nodes[0].y.toFixed(1)}`;
+            for (let i = 1; i <= target; i++) {
+                const curr = nodes[i];
+                if (curr.isBend) {
+                    const sweep = curr.goingLeft ? 0 : 1;
+                    d += ` A ${r} ${r} 0 0 ${sweep} ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+                } else if (curr.pos === 0) {
+                    const prevGoingLeft = ((curr.row - 1) % 2 === 0);
+                    const sweep = prevGoingLeft ? 0 : 1;
+                    d += ` A ${r} ${r} 0 0 ${sweep} ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+                } else {
+                    d += ` L ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+                }
+            }
+
+            const last = nodes[target];
+            let dirX = 1, dirY = 0;
+            if (last.isBend) {
+                dirX = 0;
+                dirY = 1;
+            } else {
+                dirX = last.goingLeft ? -1 : 1;
+                dirY = 0;
+            }
+
+            const maxY = nodes.reduce((m, n) => Math.max(m, n.y), topPad);
+            const extraHeadBottom = last.isBend ? 42 : 0;
+            const H = Math.ceil(maxY + bottomPad + extraHeadBottom);
+
+            return {
+                W, H, R, r, xLeft, xRight, topPad, stoneR, bodyWidth, innerWidth, fontSize,
+                nodes, pathD: d, endDir: { x: dirX, y: dirY }
+            };
+        }
+
+        function buildSnakeBoardSvg(containerId, teamsData, target, showPreviewHops) {
+            const g = computeSnakeGeometry(target);
+            const uid = containerId.replace(/[^a-zA-Z0-9_-]/g, '');
+            const n0 = g.nodes[0];
+            const nEnd = g.nodes[target];
+            const headAngle = (Math.atan2(g.endDir.y, g.endDir.x) * 180) / Math.PI;
+            const headScale = g.R >= 7 ? 0.88 : (g.R === 6 ? 0.96 : 1.04);
+
+            // Cute tapered tail curling out to the right of Start (0)
+            const tailHalf = g.bodyWidth * 0.43;
+            const tailPath = `
+                M ${(n0.x - 4).toFixed(1)} ${(n0.y - tailHalf).toFixed(1)}
+                Q ${(n0.x + 26).toFixed(1)} ${(n0.y - tailHalf * 0.85).toFixed(1)} ${(n0.x + 48).toFixed(1)} ${(n0.y - 11).toFixed(1)}
+                Q ${(n0.x + 53).toFixed(1)} ${(n0.y - 8).toFixed(1)} ${(n0.x + 48).toFixed(1)} ${(n0.y - 4).toFixed(1)}
+                Q ${(n0.x + 28).toFixed(1)} ${(n0.y + tailHalf * 0.85).toFixed(1)} ${(n0.x - 4).toFixed(1)} ${(n0.y + tailHalf).toFixed(1)}
+                Z
             `;
-            container.appendChild(trackWrapper);
 
-            state.teams.forEach((team, idx) => {
+            // Cute friendly rounded snake head peeking out past Finish (target)
+            const headRy = (g.bodyWidth * 0.49).toFixed(1);
+            const snakeHeadHtml = `
+                <g transform="translate(${nEnd.x.toFixed(1)}, ${nEnd.y.toFixed(1)}) rotate(${headAngle.toFixed(1)}) scale(${headScale})">
+                    <!-- Playful little coral forked tongue -->
+                    <path d="M 38 0 L 49 0 M 49 0 L 54 -4 M 49 0 L 54 4" fill="none" stroke="#FF5A5F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Soft head drop shadow -->
+                    <ellipse cx="20" cy="4" rx="23" ry="${headRy}" fill="rgba(120, 95, 65, 0.16)" />
+                    <!-- Rounded green snake head -->
+                    <ellipse cx="20" cy="0" rx="23" ry="${headRy}" fill="url(#snakeBodyGrad-${uid})" stroke="#4D9E56" stroke-width="4.5" />
+                    <!-- Rosy cheeks -->
+                    <circle cx="15" cy="-13" r="3.2" fill="#FF5A5F" opacity="0.28" />
+                    <circle cx="15" cy="13" r="3.2" fill="#FF5A5F" opacity="0.28" />
+                    <!-- Friendly eyes -->
+                    <circle cx="25" cy="-9" r="5.6" fill="#FFFFFF" stroke="#3D8546" stroke-width="1.4" />
+                    <circle cx="27" cy="-9" r="2.9" fill="#1E293B" />
+                    <circle cx="28.1" cy="-9.8" r="1.1" fill="#FFFFFF" />
+                    <circle cx="25" cy="9" r="5.6" fill="#FFFFFF" stroke="#3D8546" stroke-width="1.4" />
+                    <circle cx="27" cy="9" r="2.9" fill="#1E293B" />
+                    <circle cx="28.1" cy="8.2" r="1.1" fill="#FFFFFF" />
+                </g>
+            `;
+
+            // Build stepping stones (0 .. target)
+            const occupiedSet = new Set(teamsData.map(t => Math.max(0, Math.min(target, t.displayScore))));
+            const stonesHtml = g.nodes.map(node => {
+                const sq = node.sq;
+                const isStart = sq === 0;
+                const isFinish = sq === target;
+                const isSteal = isStealSquare(sq, target);
+                const isOccupied = occupiedSet.has(sq);
+                const sr = isFinish ? g.stoneR + 2 : g.stoneR;
+
+                let fill = '#FFFDF8';
+                let stroke = isOccupied ? '#3D8546' : '#58A85E';
+                let strokeW = isOccupied ? 3 : 2.2;
+                let textColor = '#1E293B';
+                let extraHalo = '';
+                let cornerBadge = '';
+                let titleText = `משבצת ${sq}`;
+
+                if (isStart) {
+                    fill = '#00A699';
+                    stroke = '#FFFFFF';
+                    strokeW = 3;
+                    textColor = '#FFFFFF';
+                    titleText = 'התחלה (0)';
+                } else if (isFinish) {
+                    fill = '#FF5A5F';
+                    stroke = '#FFB400';
+                    strokeW = 3.8;
+                    textColor = '#FFFFFF';
+                    extraHalo = `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${sr + 5}" fill="none" stroke="rgba(255, 180, 0, 0.45)" stroke-width="3" />`;
+                    const bx = (node.x + sr * 0.72).toFixed(1);
+                    const by = (node.y + sr * 0.68).toFixed(1);
+                    cornerBadge = `
+                        <g transform="translate(${bx}, ${by})">
+                            <circle cx="0" cy="0" r="10.5" fill="#FFB400" stroke="#FFFFFF" stroke-width="2" />
+                            <text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="11">🏆</text>
+                        </g>
+                    `;
+                    titleText = `סיום וניצחון! (${sq})`;
+                } else if (isSteal) {
+                    fill = '#FFF3C4';
+                    stroke = '#F59E0B';
+                    strokeW = 3.2;
+                    textColor = '#B45309';
+                    extraHalo = `<circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${sr + 4}" fill="none" stroke="rgba(255, 180, 0, 0.35)" stroke-width="2.5" />`;
+                    const bx = (node.x + sr * 0.72).toFixed(1);
+                    const by = (node.y + sr * 0.68).toFixed(1);
+                    cornerBadge = `
+                        <g transform="translate(${bx}, ${by})">
+                            <circle cx="0" cy="0" r="9.5" fill="#FFB400" stroke="#FFFFFF" stroke-width="2" />
+                            <text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="11" fill="#FFFFFF" font-weight="900">★</text>
+                        </g>
+                    `;
+                    titleText = `משבצת ${sq}: תחנת גניבה (5 כרטיסיות לכולם)`;
+                }
+
+                return `
+                    <g>
+                        <title>${titleText}</title>
+                        ${extraHalo}
+                        <circle cx="${node.x.toFixed(1)}" cy="${(node.y + 2.5).toFixed(1)}" r="${sr}" fill="rgba(30, 41, 59, 0.13)" />
+                        <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${sr}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeW}" />
+                        <text x="${node.x.toFixed(1)}" y="${(node.y + 0.8).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-family="Rubik, sans-serif" font-weight="800" font-size="${g.fontSize}" fill="${textColor}">${sq}</text>
+                        ${cornerBadge}
+                    </g>
+                `;
+            }).join('');
+
+            // Start label tucked neatly below the tail so it never collides with pawns on square 0
+            const startLabelX = n0.x + 34;
+            const startLabelY = n0.y + (g.R >= 7 ? 23 : 26);
+            const startLabelHtml = `
+                <g transform="translate(${startLabelX.toFixed(1)}, ${startLabelY.toFixed(1)})">
+                    <rect x="-25" y="-10" width="50" height="20" rx="10" fill="#00A699" stroke="#FFFFFF" stroke-width="1.8" />
+                    <text x="0" y="0.5" text-anchor="middle" dominant-baseline="central" font-family="Heebo, sans-serif" font-weight="800" font-size="10.5" fill="#FFFFFF">התחלה</text>
+                </g>
+            `;
+
+            // Optional review preview movement arcs (from prevScore -> displayScore)
+            let hopArcsHtml = '';
+            if (showPreviewHops) {
+                teamsData.forEach(team => {
+                    if (typeof team.prevScore !== 'number') return;
+                    const fromSq = Math.max(0, Math.min(target, team.prevScore));
+                    const toSq = Math.max(0, Math.min(target, team.displayScore));
+                    if (fromSq === toSq) return;
+
+                    const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                    const p1 = g.nodes[fromSq];
+                    const p2 = g.nodes[toSq];
+                    const midX = (p1.x + p2.x) / 2;
+                    const midY = Math.min(p1.y, p2.y) - 26;
+
+                    hopArcsHtml += `
+                        <g opacity="0.8">
+                            <circle cx="${p1.x.toFixed(1)}" cy="${p1.y.toFixed(1)}" r="${g.stoneR + 3}" fill="none" stroke="${color.hex}" stroke-width="2.5" stroke-dasharray="4 3" />
+                            <path d="M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}" fill="none" stroke="${color.hex}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" />
+                        </g>
+                    `;
+                });
+            }
+
+            // Group teams by their clamped square so multiple pawns on the same stone fan neatly
+            const teamsBySquare = new Map();
+            teamsData.forEach(team => {
+                const sq = Math.max(0, Math.min(target, team.displayScore));
+                if (!teamsBySquare.has(sq)) teamsBySquare.set(sq, []);
+                teamsBySquare.get(sq).push(team);
+            });
+
+            const pawnScale = g.R >= 7 ? 0.9 : 1;
+            let pawnsHtml = '';
+            teamsBySquare.forEach((group, sq) => {
+                const node = g.nodes[sq];
+                if (!node) return;
+                const count = group.length;
+                const spread = count === 2 ? 18 : count === 3 ? 16 : 14;
+
+                // Draw non-active pawns first so active team's pawn sits cleanly in front
+                const ordered = [...group].sort((a, b) => (a.isCurrent ? 1 : 0) - (b.isCurrent ? 1 : 0));
+
+                ordered.forEach((team, idx) => {
+                    const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                    const offsetX = count === 1 ? 0 : (idx - (count - 1) / 2) * spread;
+                    const offsetY = count === 1 ? 0 : Math.abs(idx - (count - 1) / 2) * 2.5;
+                    const tipX = node.x + offsetX;
+                    const tipY = node.y - g.stoneR * 0.72 + offsetY;
+                    const bobClass = team.isCurrent ? 'pawn-active-bob' : '';
+
+                    pawnsHtml += `
+                        <g transform="translate(${tipX.toFixed(1)}, ${tipY.toFixed(1)}) scale(${pawnScale})">
+                            <title>${escapeHtml(team.name)} — משבצת ${team.displayScore}</title>
+                            <g class="${bobClass}">
+                                ${team.isCurrent ? `<circle cx="0" cy="-17" r="12.5" fill="none" stroke="${color.hex}" stroke-width="2.8" class="pawn-active-ring" />` : ''}
+                                <!-- Soft pawn base shadow -->
+                                <ellipse cx="0" cy="1" rx="6.5" ry="2.6" fill="rgba(30, 41, 59, 0.22)" />
+                                <!-- Board-game teardrop pin pawn -->
+                                <path d="M 0 0 C -5 -6 -11.5 -11 -11.5 -17.5 A 11.5 11.5 0 1 1 11.5 -17.5 C 11.5 -11 5 -6 0 0 Z" fill="${color.hex}" stroke="#FFFFFF" stroke-width="2.8" stroke-linejoin="round" filter="url(#pawnShadow-${uid})" />
+                                <!-- Subtle glossy rim highlight -->
+                                <path d="M -6.5 -21.5 A 7.5 7.5 0 0 1 -1 -25" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round" />
+                                <!-- Team number inside pawn -->
+                                <text x="0" y="-17.2" text-anchor="middle" dominant-baseline="central" font-family="Rubik, sans-serif" font-weight="900" font-size="11.5" fill="#FFFFFF">${team.teamNum}</text>
+                            </g>
+                        </g>
+                    `;
+                });
+            });
+
+            return `
+                <svg viewBox="0 0 ${g.W} ${g.H}" class="w-full h-auto block select-none overflow-visible" role="img" aria-label="לוח המשחק בצורת נחש ממוספר">
+                    <defs>
+                        <linearGradient id="snakeBodyGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#9BE091" />
+                            <stop offset="55%" stop-color="#7FD181" />
+                            <stop offset="100%" stop-color="#65BF72" />
+                        </linearGradient>
+                        <filter id="pawnShadow-${uid}" x="-35%" y="-35%" width="170%" height="170%">
+                            <feDropShadow dx="0" dy="2.5" stdDeviation="2" flood-color="#1E293B" flood-opacity="0.22" />
+                        </filter>
+                    </defs>
+
+                    <!-- Soft tabletop ground shadow under the entire snake -->
+                    <g transform="translate(0, 5)" opacity="0.18">
+                        <path d="${tailPath}" fill="#7C6344" />
+                        <path d="${g.pathD}" fill="none" stroke="#7C6344" stroke-width="${g.bodyWidth}" stroke-linecap="round" stroke-linejoin="round" />
+                    </g>
+
+                    <!-- Tapered snake tail -->
+                    <path d="${tailPath}" fill="url(#snakeBodyGrad-${uid})" stroke="#4D9E56" stroke-width="4.5" stroke-linejoin="round" />
+
+                    <!-- Continuous winding snake body -->
+                    <path d="${g.pathD}" fill="none" stroke="#4D9E56" stroke-width="${g.bodyWidth}" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="${g.pathD}" fill="none" stroke="url(#snakeBodyGrad-${uid})" stroke-width="${g.innerWidth}" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Subtle playful organic spots along the snake's back -->
+                    <path d="${g.pathD}" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="${Math.round(g.innerWidth * 0.56)}" stroke-linecap="round" stroke-dasharray="10 22" />
+
+                    <!-- Friendly snake head at the finish -->
+                    ${snakeHeadHtml}
+
+                    <!-- Start badge -->
+                    ${startLabelHtml}
+
+                    <!-- Numbered stepping stones -->
+                    ${stonesHtml}
+
+                    <!-- Review turn hop preview arcs -->
+                    ${hopArcsHtml}
+
+                    <!-- Tactile board-game team pawns -->
+                    ${pawnsHtml}
+                </svg>
+            `;
+        }
+
+        function renderSnakeBoard(containerId, { teams, target, showSnake = true, showPreviewHops = false }) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+
+            if (showSnake) {
+                const boardWrap = document.createElement('div');
+                boardWrap.className = 'w-full px-0.5 pt-0.5';
+                boardWrap.innerHTML = buildSnakeBoardSvg(containerId, teams, target, showPreviewHops);
+                container.appendChild(boardWrap);
+            }
+
+            // Friendly tactile team pawn chips (replaces technical progress bars)
+            const chipsGrid = document.createElement('div');
+            chipsGrid.className = 'grid grid-cols-2 gap-2';
+
+            teams.forEach(team => {
                 const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
-                const pct = Math.max(0, Math.min(100, (team.score / target) * 100));
-                const isCurrent = idx === state.currentTeamIndex;
-                const onStealSq = isStealSquare(team.score, target);
+                const scoreVal = team.displayScore;
+                const onStealSq = isStealSquare(scoreVal, target);
+                const delta = typeof team.delta === 'number' ? team.delta : 0;
+                const deltaBadge = delta > 0
+                    ? `<span class="text-[11px] font-display font-black text-teal bg-teal-light px-1.5 py-0.5 rounded-lg">+${delta}</span>`
+                    : delta < 0
+                        ? `<span class="text-[11px] font-display font-black text-coral bg-coral-light px-1.5 py-0.5 rounded-lg">${delta}</span>`
+                        : '';
 
-                const row = document.createElement('div');
-                row.className = `p-2.5 rounded-2xl ${isCurrent ? 'bg-cream border border-slate-200' : ''}`;
-                row.innerHTML = `
-                    <div class="flex items-center justify-between text-sm font-bold mb-1">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="w-2.5 h-2.5 rounded-full ${color.bg}"></span>
-                            <span class="text-ink">${escapeHtml(team.name)}</span>
-                            ${onStealSq ? '<span class="text-[11px] bg-amber text-ink px-2 py-0.5 rounded-full font-black">⭐ תחנת גניבה</span>' : ''}
-                            ${isCurrent ? '<span class="text-[11px] bg-white px-2 py-0.5 rounded-full text-slate-500 border border-slate-200">תורם עכשיו</span>' : ''}
+                const chip = document.createElement('div');
+                chip.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-2xl border-2 transition ${
+                    team.isCurrent
+                        ? 'bg-white border-amber/70 shadow-sm'
+                        : 'bg-white/75 border-[#EDE3D2]'
+                }`;
+
+                const squareLabel = scoreVal === 0 ? 'התחלה' : `משבצת ${scoreVal}`;
+
+                chip.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-7 h-7 rounded-full ${color.bg} text-white font-display font-black text-xs flex items-center justify-center shrink-0 ring-2 ring-white shadow-sm">
+                            ${team.teamNum}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="font-display font-bold text-sm text-ink truncate flex items-center gap-1">
+                                <span class="truncate">${escapeHtml(team.name)}</span>
+                            </div>
+                            <div class="flex items-center gap-1 flex-wrap">
+                                ${team.isCurrent ? '<span class="text-[10px] font-bold text-amber-dark">● תורם עכשיו</span>' : `<span class="text-[10px] font-medium text-slate-400">${squareLabel}</span>`}
+                                ${onStealSq ? '<span class="text-[10px] font-black text-amber-dark bg-amber-light px-1.5 rounded-full">⭐ גניבה</span>' : ''}
+                            </div>
                         </div>
-                        <span class="font-display font-black text-base ${color.text}">${team.score} / ${target}</span>
                     </div>
-                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full ${color.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        ${deltaBadge}
+                        <span class="min-w-[2rem] text-center font-display font-black text-base ${color.text} bg-cream border border-[#EDE3D2] px-2 py-0.5 rounded-xl">
+                            ${scoreVal}
+                        </span>
                     </div>
                 `;
-                container.appendChild(row);
+                chipsGrid.appendChild(chip);
+            });
+
+            container.appendChild(chipsGrid);
+        }
+
+        function renderScoreBars(containerId) {
+            const target = state.settings.targetScore;
+            const teamsData = state.teams.map((team, idx) => ({
+                ...team,
+                teamNum: idx + 1,
+                displayScore: Math.max(0, Number(team.score) || 0),
+                isCurrent: idx === state.currentTeamIndex
+            }));
+            renderSnakeBoard(containerId, {
+                teams: teamsData,
+                target,
+                showSnake: true,
+                showPreviewHops: false
             });
         }
 
@@ -3115,13 +3492,11 @@
         }
 
         function renderPreviewScoreboard() {
-            const container = document.getElementById('review-scoreboard');
-            container.innerHTML = '';
             const target = state.settings.targetScore;
             const activeTeam = state.teams[state.currentTeamIndex];
 
             // Calculate temporary scores including current turn log
-            const tempScores = state.teams.map(t => {
+            const teamsData = state.teams.map((t, idx) => {
                 let delta = 0;
                 state.turn.wordsLog.forEach(item => {
                     if (t.id === activeTeam.id) {
@@ -3132,29 +3507,22 @@
                         delta += 1;
                     }
                 });
-                return { ...t, previewScore: Math.max(0, t.score + delta), delta };
+                const prevScore = Math.max(0, Number(t.score) || 0);
+                return {
+                    ...t,
+                    teamNum: idx + 1,
+                    prevScore,
+                    displayScore: Math.max(0, prevScore + delta),
+                    delta,
+                    isCurrent: idx === state.currentTeamIndex
+                };
             });
 
-            tempScores.forEach(team => {
-                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
-                const pct = Math.max(0, Math.min(100, (team.previewScore / target) * 100));
-                const deltaStr = team.delta > 0 ? `(+${team.delta})` : team.delta < 0 ? `(${team.delta})` : '';
-                const landsOnSteal = isStealSquare(team.previewScore, target);
-
-                const row = document.createElement('div');
-                row.innerHTML = `
-                    <div class="flex items-center justify-between text-sm font-bold mb-1">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-ink">${escapeHtml(team.name)} <span class="text-xs text-slate-400">${deltaStr}</span></span>
-                            ${landsOnSteal ? '<span class="text-[11px] bg-amber text-ink px-2 py-0.5 rounded-full font-black">⭐ נוחתים על תחנת גניבה!</span>' : ''}
-                        </div>
-                        <span class="font-display font-black text-base ${color.text}">${team.previewScore} / ${target}</span>
-                    </div>
-                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full ${color.bg} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
-                    </div>
-                `;
-                container.appendChild(row);
+            renderSnakeBoard('review-scoreboard', {
+                teams: teamsData,
+                target,
+                showSnake: true,
+                showPreviewHops: true
             });
         }
 
@@ -3344,6 +3712,7 @@
             startMultiDeviceMatch,
             toggleRulesModal,
             toggleMute,
+            toggleSpectatorBoard,
             confirmExitGame,
             closeConfirmModal,
             executeExitRoom,
