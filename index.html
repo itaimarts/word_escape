@@ -12,7 +12,9 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A5F'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='900' font-size='38'%3E%D7%A6%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- PeerJS for serverless P2P multi-device rooms on GitHub Pages -->
+    <!-- Optional Firebase config (leave null in firebase-config.js to use PeerJS P2P fallback) -->
+    <script src="./firebase-config.js"></script>
+    <!-- PeerJS fallback for serverless P2P multi-device rooms on GitHub Pages -->
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <!-- Google Fonts: Rubik & Heebo for crisp Hebrew typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -837,12 +839,13 @@
     </div>
 
     <!-- ==========================================
-         APPLICATION LOGIC, WEBRTC P2P SYNC & HEBREW WORD BANK
+         APPLICATION LOGIC, FIREBASE / WEBRTC SYNC & HEBREW WORD BANK
     =========================================== -->
     <script type="module">
         /**
-         * Serverless WebRTC P2P Room Sync (PeerJS) & Client Identity
-         * Works 100% client-side on GitHub Pages with no backend or API keys required.
+         * Dual-Mode Room Sync:
+         * 1. Resilient Firebase Firestore + Anonymous Auth (when window.FIREBASE_CONFIG is configured in firebase-config.js)
+         * 2. Serverless WebRTC P2P fallback via PeerJS (when FIREBASE_CONFIG is null or unavailable)
          */
         function getOrCreateClientId() {
             const storageKey = 'word_escape_client_id';
@@ -862,6 +865,146 @@
         }
 
         const currentUser = { uid: getOrCreateClientId() };
+        const ACTIVE_ROOM_SESSION_KEY = 'word_escape_active_room';
+
+        function saveActiveRoomSession(info) {
+            try {
+                sessionStorage.setItem(ACTIVE_ROOM_SESSION_KEY, JSON.stringify(info));
+            } catch (e) {}
+        }
+
+        function clearActiveRoomSession() {
+            try {
+                sessionStorage.removeItem(ACTIVE_ROOM_SESSION_KEY);
+            } catch (e) {}
+        }
+
+        function loadActiveRoomSession() {
+            try {
+                const raw = sessionStorage.getItem(ACTIVE_ROOM_SESSION_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // --- Firebase Firestore Backend (lazy-loaded only when FIREBASE_CONFIG is set) ---
+        function hasValidFirebaseConfig(cfg) {
+            return Boolean(
+                cfg &&
+                typeof cfg === 'object' &&
+                typeof cfg.apiKey === 'string' && cfg.apiKey.length > 5 && !cfg.apiKey.includes('YOUR_') &&
+                typeof cfg.projectId === 'string' && cfg.projectId.length > 0 && !cfg.projectId.includes('YOUR_')
+            );
+        }
+
+        const fb = {
+            enabled: false,
+            readyPromise: null,
+            db: null,
+            auth: null,
+            user: null,
+            api: null,
+            unsubscribe: null,
+            hostId: null
+        };
+
+        if (hasValidFirebaseConfig(window.FIREBASE_CONFIG)) {
+            fb.readyPromise = (async () => {
+                try {
+                    const [appMod, authMod, fsMod] = await Promise.all([
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+                        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+                    ]);
+                    const app = appMod.initializeApp(window.FIREBASE_CONFIG);
+                    fb.db = fsMod.getFirestore(app);
+                    fb.auth = authMod.getAuth(app);
+                    fb.api = {
+                        doc: fsMod.doc,
+                        getDoc: fsMod.getDoc,
+                        setDoc: fsMod.setDoc,
+                        updateDoc: fsMod.updateDoc,
+                        deleteDoc: fsMod.deleteDoc,
+                        onSnapshot: fsMod.onSnapshot,
+                        serverTimestamp: fsMod.serverTimestamp
+                    };
+
+                    const cred = await authMod.signInAnonymously(fb.auth);
+                    fb.user = cred.user;
+                    currentUser.uid = cred.user.uid;
+                    fb.enabled = true;
+                    return true;
+                } catch (err) {
+                    console.warn('Firebase init failed, falling back to PeerJS P2P:', err);
+                    fb.enabled = false;
+                    return false;
+                }
+            })();
+        }
+
+        async function ensureSyncBackendReady() {
+            if (fb.readyPromise) {
+                await fb.readyPromise;
+            }
+            return fb.enabled ? 'firebase' : (isP2PAvailable() ? 'peerjs' : 'none');
+        }
+
+        function getFirebaseRoomRef(roomCode) {
+            return fb.api.doc(fb.db, 'rooms', String(roomCode));
+        }
+
+        async function generateUniqueFirebaseRoomCode() {
+            for (let attempt = 0; attempt < 8; attempt++) {
+                const code = String(Math.floor(1000 + Math.random() * 9000));
+                try {
+                    const snap = await fb.api.getDoc(getFirebaseRoomRef(code));
+                    if (!snap.exists()) return code;
+                } catch (e) {
+                    return code;
+                }
+            }
+            return String(Math.floor(1000 + Math.random() * 9000));
+        }
+
+        function subscribeToFirebaseRoom(code) {
+            if (fb.unsubscribe) {
+                fb.unsubscribe();
+                fb.unsubscribe = null;
+            }
+            const roomRef = getFirebaseRoomRef(code);
+            fb.unsubscribe = fb.api.onSnapshot(roomRef, (docSnap) => {
+                if (!docSnap.exists()) {
+                    if (state.roomCode) {
+                        showToast('המארח סגר את החדר');
+                        leaveRoomToSetup();
+                    }
+                    return;
+                }
+                const data = docSnap.data();
+                if (data.hostId) fb.hostId = data.hostId;
+                handleRoomSnapshotUpdate(data);
+            }, (error) => {
+                console.error('Firestore room snapshot error:', error);
+                showToast('אבד החיבור לחדר המשחק');
+            });
+        }
+
+        function closeFirebaseRoom(deleteIfHost = false) {
+            if (fb.unsubscribe) {
+                fb.unsubscribe();
+                fb.unsubscribe = null;
+            }
+            if (fb.enabled && deleteIfHost && state.isHost && state.roomCode) {
+                const codeToDelete = state.roomCode;
+                try {
+                    fb.api.deleteDoc(getFirebaseRoomRef(codeToDelete)).catch(() => {});
+                } catch (e) {}
+            }
+            fb.hostId = null;
+        }
+
+        // --- PeerJS WebRTC P2P Fallback ---
         const PEER_PREFIX = 'word-escape-room-v1-';
         const PEER_CONFIG = {
             debug: 0,
@@ -922,6 +1065,12 @@
             setTimeout(() => { p2p.intentionallyClosing = false; }, 0);
         }
 
+        function closeSyncRoom(deleteOrNotifyHost = false) {
+            clearActiveRoomSession();
+            closeFirebaseRoom(deleteOrNotifyHost);
+            closeP2PRoom(deleteOrNotifyHost);
+        }
+
         function broadcastRoomStateToGuests(data, excludePeerId = null) {
             p2p.connections.forEach((conn, peerId) => {
                 if (excludePeerId && peerId === excludePeerId) return;
@@ -936,7 +1085,7 @@
         }
 
         window.addEventListener('beforeunload', () => {
-            if (p2p.isHostPeer && state.roomCode) {
+            if (!fb.enabled && p2p.isHostPeer && state.roomCode) {
                 closeP2PRoom(true);
             }
         });
@@ -1541,16 +1690,22 @@
                     stationCardIndex: state.turn.stationCardIndex || 0,
                     wordsLog: sanitizedWordsLog,
                     winnerId: extraData.winnerId || null,
-                    updatedAt: Date.now()
+                    updatedAt: fb.enabled ? fb.api.serverTimestamp() : Date.now()
                 };
 
                 if (extraData.hostId) {
                     payload.hostId = extraData.hostId;
+                } else if (fb.enabled && fb.hostId) {
+                    payload.hostId = fb.hostId;
                 } else if (p2p.hostRoomData && p2p.hostRoomData.hostId) {
                     payload.hostId = p2p.hostRoomData.hostId;
+                } else if (state.isHost) {
+                    payload.hostId = currentUser.uid;
                 }
 
-                if (p2p.isHostPeer) {
+                if (fb.enabled) {
+                    await fb.api.setDoc(getFirebaseRoomRef(state.roomCode), payload, { merge: true });
+                } else if (p2p.isHostPeer) {
                     p2p.hostRoomData = { ...(p2p.hostRoomData || {}), ...payload };
                     broadcastRoomStateToGuests(p2p.hostRoomData);
                     handleRoomSnapshotUpdate(p2p.hostRoomData);
@@ -1570,10 +1725,6 @@
          * Multi-Device Lobby Creation (Host)
          */
         async function createMultiDeviceLobby() {
-            if (!isP2PAvailable()) {
-                showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
-                return;
-            }
             initAudio();
             const startBtn = document.getElementById('btn-start-host');
             const originalHtml = startBtn.innerHTML;
@@ -1581,9 +1732,17 @@
             startBtn.innerHTML = `<span>יוצר חדר קבוצות...</span>`;
 
             try {
+                const backend = await ensureSyncBackendReady();
+                if (backend === 'none') {
+                    showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
+                    return;
+                }
+
                 const hostTeamName = document.getElementById('host-multi-team-name').value.trim() || 'קבוצה א׳';
                 const hostTeamId = currentUser.uid;
-                const code = await openHostPeerRoom(10000);
+                const code = backend === 'firebase'
+                    ? await generateUniqueFirebaseRoomCode()
+                    : await openHostPeerRoom(10000);
 
                 state.gameMode = 'multi';
                 state.isHost = true;
@@ -1604,10 +1763,17 @@
                 }];
 
                 state.roomCode = code;
+                if (backend === 'firebase') {
+                    fb.hostId = currentUser.uid;
+                }
                 updateRoomHeaderUI();
                 buildDeck();
 
                 await syncRoomState('lobby', { hostId: currentUser.uid });
+                if (backend === 'firebase') {
+                    subscribeToFirebaseRoom(code);
+                    saveActiveRoomSession({ roomCode: code, myTeamId: hostTeamId, isHost: true, joinRole: 'team' });
+                }
                 showToast(`חדר ${state.roomCode} נפתח! שתפו את הקוד או הקישור 🎉`);
             } catch (err) {
                 console.error('Error creating lobby:', err);
@@ -1642,7 +1808,7 @@
         }
 
         /**
-         * Join Existing Room (As Playing Team OR Spectator) via PeerJS WebRTC
+         * Join Existing Room (As Playing Team OR Spectator) via Firebase Firestore OR PeerJS Fallback
          */
         async function joinExistingRoom() {
             const codeInput = document.getElementById('join-code-input');
@@ -1663,18 +1829,83 @@
                 return;
             }
 
-            if (!isP2PAvailable()) {
-                showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
-                return;
-            }
-
             const btn = document.getElementById('btn-join-room');
             const originalText = btn.textContent;
             btn.disabled = true;
             btn.textContent = 'מתחבר...';
 
             try {
-                closeP2PRoom(false);
+                const backend = await ensureSyncBackendReady();
+                if (backend === 'none') {
+                    showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
+                    return;
+                }
+
+                closeSyncRoom(false);
+
+                if (backend === 'firebase') {
+                    const roomRef = getFirebaseRoomRef(code);
+                    const snap = await fb.api.getDoc(roomRef);
+
+                    if (!snap.exists()) {
+                        showToast(`חדר מספר ${code} לא נמצא. בדקו את הקוד ונסו שוב ❌`);
+                        return;
+                    }
+
+                    const roomData = snap.data();
+                    fb.hostId = roomData.hostId || null;
+                    const roomTeams = Array.isArray(roomData.teams) ? roomData.teams.map(t => ({ ...t })) : [];
+                    let assignedTeamId = null;
+                    let resolvedRole = joinAsTeam ? 'team' : 'spectator';
+                    let toastMsg = '';
+
+                    if (joinAsTeam) {
+                        if (roomData.gameMode === 'single') {
+                            resolvedRole = 'spectator';
+                            toastMsg = 'חדר זה מוגדר כמשחק במכשיר בודד - מצטרף כצופה חי 👀';
+                        } else {
+                            const existingIdx = roomTeams.findIndex(t => t.id === currentUser.uid);
+                            if (existingIdx !== -1) {
+                                assignedTeamId = currentUser.uid;
+                                if (roomData.phase === 'lobby' && roomTeams[existingIdx].name !== teamName) {
+                                    roomTeams[existingIdx].name = teamName;
+                                    await fb.api.updateDoc(roomRef, { teams: roomTeams, updatedAt: fb.api.serverTimestamp() });
+                                }
+                            } else if (roomData.phase !== 'lobby') {
+                                resolvedRole = 'spectator';
+                                toastMsg = 'המשחק בחדר כבר התחיל! מצטרף כצופה חי 👀';
+                            } else if (roomTeams.length >= 4) {
+                                resolvedRole = 'spectator';
+                                toastMsg = 'החדר מלא (מקסימום 4 קבוצות) - מצטרף כצופה חי 👀';
+                            } else {
+                                roomTeams.push({
+                                    id: currentUser.uid,
+                                    name: teamName,
+                                    score: 0,
+                                    colorIdx: roomTeams.length,
+                                    ownerUid: currentUser.uid
+                                });
+                                await fb.api.updateDoc(roomRef, { teams: roomTeams, updatedAt: fb.api.serverTimestamp() });
+                                assignedTeamId = currentUser.uid;
+                            }
+                        }
+                    }
+
+                    initAudio();
+                    state.joinRole = resolvedRole;
+                    state.myTeamId = assignedTeamId;
+                    state.isHost = (roomData.hostId === currentUser.uid);
+                    state.gameMode = roomData.gameMode || 'single';
+                    state.roomCode = code;
+                    state.lastKnownTurnPhase = null;
+                    state.lastKnownWordsCount = 0;
+                    updateRoomHeaderUI();
+
+                    subscribeToFirebaseRoom(code);
+                    saveActiveRoomSession({ roomCode: code, myTeamId: assignedTeamId, isHost: state.isHost, joinRole: resolvedRole });
+                    showToast(toastMsg || (state.myTeamId ? `הצטרפת לחדר ${code} עם "${teamName}"! 🎮` : `הצטרפת לצפייה בחדר ${code}! 👀`));
+                    return;
+                }
 
                 const ack = await new Promise((resolve, reject) => {
                     let settled = false;
@@ -2172,7 +2403,7 @@
         }
 
         function leaveRoomToSetup() {
-            closeP2PRoom(false);
+            closeSyncRoom(false);
             clearInterval(state.spectatorTimerInterval);
             clearInterval(state.turn.timerInterval);
             stopConfetti();
@@ -2366,7 +2597,16 @@
                 state.lastKnownTurnPhase = null;
                 state.lastKnownWordsCount = 0;
 
-                if (isP2PAvailable()) {
+                const backend = await ensureSyncBackendReady();
+                if (backend === 'firebase') {
+                    try {
+                        state.roomCode = await generateUniqueFirebaseRoomCode();
+                        fb.hostId = currentUser.uid;
+                    } catch (err) {
+                        console.warn('Single-device Firebase spectator room unavailable (playing offline):', err);
+                        state.roomCode = null;
+                    }
+                } else if (backend === 'peerjs') {
                     try {
                         state.roomCode = await openHostPeerRoom(4500);
                     } catch (err) {
@@ -2380,6 +2620,10 @@
                 updateRoomHeaderUI();
                 buildDeck();
                 await preparePreTurn();
+                if (backend === 'firebase' && state.roomCode) {
+                    subscribeToFirebaseRoom(state.roomCode);
+                    saveActiveRoomSession({ roomCode: state.roomCode, myTeamId: null, isHost: true, joinRole: 'spectator' });
+                }
             } finally {
                 startBtn.disabled = false;
                 startBtn.innerHTML = originalHtml;
@@ -2999,7 +3243,7 @@
         function resetToSetup() {
             clearInterval(state.turn.timerInterval);
             clearInterval(state.spectatorTimerInterval);
-            closeP2PRoom(true);
+            closeSyncRoom(true);
             stopConfetti();
             closeConfirmModal();
             state.isHost = true;
@@ -3124,8 +3368,8 @@
             resetToSetup
         });
 
-        // Initialize on load (and support direct ?room=XXXX invite links)
-        window.onload = () => {
+        // Initialize on load (support ?room=XXXX invite links + automatic Firebase room rejoin on refresh)
+        window.onload = async () => {
             renderTeamsSetup();
             const params = new URLSearchParams(window.location.search);
             const roomParam = (params.get('room') || '').trim();
@@ -3134,8 +3378,39 @@
                 const codeInput = document.getElementById('join-code-input');
                 if (codeInput) codeInput.value = roomParam;
                 showToast(`קוד חדר ${roomParam} הוזן אוטומטית! בחרו תפקיד והצטרפו 🔗`);
-            } else {
-                switchSetupTab('single');
+                return;
+            }
+
+            switchSetupTab('single');
+
+            const savedRoom = loadActiveRoomSession();
+            if (savedRoom && /^\d{4}$/.test(savedRoom.roomCode)) {
+                const backend = await ensureSyncBackendReady();
+                if (backend === 'firebase') {
+                    try {
+                        const snap = await fb.api.getDoc(getFirebaseRoomRef(savedRoom.roomCode));
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            fb.hostId = data.hostId || null;
+                            state.roomCode = savedRoom.roomCode;
+                            state.isHost = (data.hostId === currentUser.uid);
+                            state.myTeamId = Array.isArray(data.teams) && data.teams.some(t => t.id === currentUser.uid)
+                                ? currentUser.uid
+                                : null;
+                            state.joinRole = savedRoom.joinRole || 'spectator';
+                            state.gameMode = data.gameMode || 'single';
+                            state.lastKnownTurnPhase = null;
+                            state.lastKnownWordsCount = 0;
+                            updateRoomHeaderUI();
+                            subscribeToFirebaseRoom(savedRoom.roomCode);
+                            showToast(`התחברת מחדש לחדר ${savedRoom.roomCode} 🔄`);
+                            return;
+                        }
+                    } catch (err) {
+                        console.warn('Auto-rejoin skipped:', err);
+                    }
+                }
+                clearActiveRoomSession();
             }
         };
     </script>

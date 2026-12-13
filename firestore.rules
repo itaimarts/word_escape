@@ -1,0 +1,86 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidRoomCode(code) {
+      return code.matches('^[0-9]{4}$');
+    }
+
+    function isValidPhase(phase) {
+      return phase in ['lobby', 'preturn', 'turn', 'lastword', 'stealstation', 'review', 'victory'];
+    }
+
+    function isValidRoomPayload(data, roomCode) {
+      return data.keys().hasOnly([
+               'roomCode', 'hostId', 'gameMode', 'phase', 'teams', 'settings',
+               'currentTeamIndex', 'roundNumber', 'roundEndTime',
+               'isStealStationMode', 'stationCardIndex', 'wordsLog',
+               'winnerId', 'updatedAt'
+             ])
+          && data.roomCode == roomCode
+          && data.hostId is string && data.hostId.size() > 0 && data.hostId.size() <= 128
+          && data.gameMode in ['single', 'multi']
+          && isValidPhase(data.phase)
+          && data.teams is list && data.teams.size() >= 1 && data.teams.size() <= 4
+          && data.settings is map
+          && data.currentTeamIndex is int && data.currentTeamIndex >= 0 && data.currentTeamIndex < 4
+          && data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 200
+          && (data.roundEndTime == null || data.roundEndTime is int)
+          && data.isStealStationMode is bool
+          && data.stationCardIndex is int && data.stationCardIndex >= 0 && data.stationCardIndex <= 5
+          && data.wordsLog is list && data.wordsLog.size() <= 200;
+    }
+
+    function isHost() {
+      return resource.data.hostId == request.auth.uid;
+    }
+
+    function isLobbyJoin() {
+      return resource.data.phase == 'lobby'
+          && request.resource.data.phase == 'lobby'
+          && request.resource.data.teams.size() <= 4
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teams', 'updatedAt']);
+    }
+
+    function isActiveTeamController() {
+      return resource.data.gameMode == 'multi'
+          && resource.data.currentTeamIndex >= 0
+          && resource.data.currentTeamIndex < resource.data.teams.size()
+          && ('ownerUid' in resource.data.teams[resource.data.currentTeamIndex])
+          && resource.data.teams[resource.data.currentTeamIndex].ownerUid == request.auth.uid;
+    }
+
+    match /rooms/{roomCode} {
+      // Allow direct lookup by 4-digit room code only; disallow listing all rooms.
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow list: if false;
+
+      // Only an authenticated user can create a room as its host.
+      allow create: if isSignedIn()
+                    && isValidRoomCode(roomCode)
+                    && isValidRoomPayload(request.resource.data, roomCode)
+                    && request.resource.data.hostId == request.auth.uid;
+
+      // Host, players joining in lobby, or the team controlling the active turn can update.
+      // hostId is immutable after creation.
+      allow update: if isSignedIn()
+                    && isValidRoomCode(roomCode)
+                    && isValidRoomPayload(request.resource.data, roomCode)
+                    && request.resource.data.hostId == resource.data.hostId
+                    && (isHost() || isLobbyJoin() || isActiveTeamController());
+
+      // Only the room host can delete/close the room.
+      allow delete: if isSignedIn() && isHost();
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
