@@ -2,14 +2,22 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>צא מזה - משחק המילים החברתי</title>
     <meta name="description" content="צא מזה - משחק המילים החברתי בעברית למכשיר בודד או לריבוי מכשירים בזמן אמת.">
     <meta name="theme-color" content="#FAF7F2">
+    <meta name="application-name" content="צא מזה">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="צא מזה">
     <meta property="og:title" content="צא מזה - משחק המילים החברתי">
     <meta property="og:description" content="משחק המילים החברתי צא מזה בעברית עם 360+ מילים, תחנות גניבה, ומצב מרובה מכשירים בזמן אמת.">
     <meta property="og:type" content="website">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A5F'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='900' font-size='38'%3E%D7%A6%3C/text%3E%3C/svg%3E">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Optional Firebase config (leave null in firebase-config.js to use PeerJS P2P fallback) -->
@@ -71,12 +79,19 @@
         }
     </script>
     <style>
+        html, body {
+            overscroll-behavior-y: contain;
+        }
         body {
             background-color: #FAF7F2;
             color: #1E293B;
             -webkit-tap-highlight-color: transparent;
             user-select: none;
             overflow-x: hidden;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        header {
+            padding-top: max(1rem, env(safe-area-inset-top, 1rem));
         }
         .card-shadow {
             box-shadow: 0 12px 30px -8px rgba(30, 41, 59, 0.12), 0 4px 10px -2px rgba(30, 41, 59, 0.05);
@@ -149,6 +164,14 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
+            </button>
+
+            <!-- PWA Install Button (Visible when installable on Android/Desktop/iOS Safari) -->
+            <button id="btn-install" onclick="triggerPwaInstall()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-coral-light border border-coral/30 text-coral-dark hover:bg-coral hover:text-white active:scale-95 transition shadow-sm font-display font-bold text-xs sm:text-sm" title="התקן כאפליקציה">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+                </svg>
+                <span class="hidden sm:inline">התקן</span>
             </button>
 
             <!-- Rules Help Button -->
@@ -375,6 +398,25 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
                 </button>
+            </div>
+
+            <!-- PWA Install Banner (Shown when installable and not dismissed) -->
+            <div id="pwa-install-banner" class="hidden bg-white rounded-3xl p-4 card-shadow border border-coral/20 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="./icons/icon-192.png" alt="צא מזה" class="w-11 h-11 rounded-2xl shadow-sm shrink-0">
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-sm text-ink truncate">התקינו את צא מזה כאפליקציה</div>
+                        <div class="text-xs text-slate-500">גישה מהירה ממסך הבית, עובד גם אופליין במכשיר בודד</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="triggerPwaInstall()" class="px-3.5 py-2 rounded-xl bg-teal hover:bg-teal-dark text-white font-display font-bold text-xs shadow-sm active:scale-95 transition">
+                        התקן
+                    </button>
+                    <button type="button" onclick="dismissInstallBanner()" class="p-2 rounded-xl text-slate-400 hover:text-ink hover:bg-slate-100 transition" aria-label="סגור" title="הסתר">
+                        ✕
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -876,6 +918,41 @@
                     צא לתפריט
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- iOS Safari Install Instructions Modal -->
+    <div id="modal-ios-install" class="hidden fixed inset-0 bg-ink/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 card-shadow animate-pop-in space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <img src="./icons/icon-192.png" alt="צא מזה" class="w-9 h-9 rounded-xl shadow-sm">
+                    <h3 class="font-display font-black text-lg text-ink">התקנת צא מזה באייפון / אייפד</h3>
+                </div>
+                <button onclick="toggleIosInstallModal(false)" class="p-1.5 rounded-xl bg-slate-100 text-slate-500 hover:text-ink" aria-label="סגור">
+                    ✕
+                </button>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed">
+                התקינו את המשחק למסך הבית לחוויית אפליקציה מלאה ולמשחק מהיר (גם ללא אינטרנט במכשיר בודד):
+            </p>
+            <ol class="space-y-3 text-sm text-slate-700 leading-relaxed">
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-coral-light text-coral-dark font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span>לחצו על כפתור <strong>השיתוף</strong> <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-bold">⬆️</span> בסרגל התחתון של Safari.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-coral-light text-coral-dark font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span>גללו מטה ובחרו <strong>״הוספה למסך הבית״</strong> (Add to Home Screen).</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-coral-light text-coral-dark font-display font-black text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span>לחצו על <strong>״הוספה״</strong> בפינה העליונה — והאפליקציה תופיע על מסך הבית!</span>
+                </li>
+            </ol>
+            <button onclick="toggleIosInstallModal(false)" class="w-full py-3 rounded-2xl bg-teal hover:bg-teal-dark text-white font-display font-bold text-base transition">
+                הבנתי!
+            </button>
         </div>
     </div>
 
@@ -3702,6 +3779,148 @@
                 .replace(/"/g, '&quot;');
         }
 
+        /**
+         * Progressive Web App (PWA) Support:
+         * - Service Worker registration for offline single-device play
+         * - Native install prompt (Android/Desktop) + guided iOS Add-to-Home-Screen modal
+         * - Online/offline status feedback
+         */
+        const PWA_BANNER_DISMISSED_KEY = 'word_escape_pwa_banner_dismissed';
+        let deferredInstallPrompt = null;
+
+        function isRunningStandalone() {
+            return Boolean(
+                (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                window.navigator.standalone === true ||
+                document.referrer.startsWith('android-app://')
+            );
+        }
+
+        function isIosDevice() {
+            const ua = navigator.userAgent || '';
+            return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        }
+
+        function isInstallBannerDismissed() {
+            try {
+                return localStorage.getItem(PWA_BANNER_DISMISSED_KEY) === '1';
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function hidePwaInstallUI() {
+            const btn = document.getElementById('btn-install');
+            const banner = document.getElementById('pwa-install-banner');
+            if (btn) {
+                btn.classList.add('hidden');
+                btn.classList.remove('inline-flex');
+            }
+            if (banner) {
+                banner.classList.add('hidden');
+            }
+        }
+
+        function updatePwaInstallUI() {
+            if (isRunningStandalone()) {
+                hidePwaInstallUI();
+                return;
+            }
+            const canInstall = Boolean(deferredInstallPrompt || isIosDevice());
+            const btn = document.getElementById('btn-install');
+            const banner = document.getElementById('pwa-install-banner');
+            if (btn) {
+                btn.classList.toggle('hidden', !canInstall);
+                btn.classList.toggle('inline-flex', canInstall);
+            }
+            if (banner) {
+                banner.classList.toggle('hidden', !canInstall || isInstallBannerDismissed());
+            }
+        }
+
+        function toggleIosInstallModal(show) {
+            const modal = document.getElementById('modal-ios-install');
+            if (modal) modal.classList.toggle('hidden', !show);
+        }
+
+        function dismissInstallBanner() {
+            const banner = document.getElementById('pwa-install-banner');
+            if (banner) banner.classList.add('hidden');
+            try {
+                localStorage.setItem(PWA_BANNER_DISMISSED_KEY, '1');
+            } catch (e) {}
+        }
+
+        async function triggerPwaInstall() {
+            if (deferredInstallPrompt) {
+                const promptEvent = deferredInstallPrompt;
+                deferredInstallPrompt = null;
+                try {
+                    promptEvent.prompt();
+                    const choice = await promptEvent.userChoice;
+                    if (choice && choice.outcome === 'accepted') {
+                        hidePwaInstallUI();
+                    } else {
+                        updatePwaInstallUI();
+                    }
+                } catch (err) {
+                    console.warn('PWA install prompt error:', err);
+                    updatePwaInstallUI();
+                }
+                return;
+            }
+            if (isIosDevice()) {
+                toggleIosInstallModal(true);
+                return;
+            }
+            showToast('ניתן להתקין דרך תפריט הדפדפן ← הוספה למסך הבית');
+        }
+
+        async function registerPwaServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            const isSecureOrLocal =
+                window.location.protocol === 'https:' ||
+                window.location.hostname === 'localhost' ||
+                window.location.hostname === '127.0.0.1';
+            if (!isSecureOrLocal) return;
+
+            try {
+                const registration = await navigator.serviceWorker.register('./sw.js', { scope: './' });
+                registration.addEventListener('updatefound', () => {
+                    const installing = registration.installing;
+                    if (!installing) return;
+                    installing.addEventListener('statechange', () => {
+                        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                            showToast('גרסה חדשה של צא מזה זמינה — תופעל ברענון הבא ✨');
+                        }
+                    });
+                });
+            } catch (err) {
+                console.warn('Service Worker registration failed:', err);
+            }
+        }
+
+        // Capture install prompt early before window.onload fires
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updatePwaInstallUI();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            hidePwaInstallUI();
+            showToast('צא מזה הותקנה כאפליקציה! 🎉');
+        });
+
+        window.addEventListener('offline', () => {
+            showToast('מצב אופליין — משחק במכשיר בודד זמין ✈️');
+        });
+
+        window.addEventListener('online', () => {
+            showToast('חזרתם לחיבור אינטרנט 🌐');
+        });
+
         // Expose functions to global window for inline HTML handlers inside module scope
         Object.assign(window, {
             switchSetupTab,
@@ -3711,6 +3930,9 @@
             addLocalTeamInLobby,
             startMultiDeviceMatch,
             toggleRulesModal,
+            toggleIosInstallModal,
+            triggerPwaInstall,
+            dismissInstallBanner,
             toggleMute,
             toggleSpectatorBoard,
             confirmExitGame,
@@ -3737,9 +3959,12 @@
             resetToSetup
         });
 
-        // Initialize on load (support ?room=XXXX invite links + automatic Firebase room rejoin on refresh)
+        // Initialize on load (support ?room=XXXX invite links, ?mode= PWA shortcuts & automatic Firebase room rejoin)
         window.onload = async () => {
             renderTeamsSetup();
+            updatePwaInstallUI();
+            registerPwaServiceWorker();
+
             const params = new URLSearchParams(window.location.search);
             const roomParam = (params.get('room') || '').trim();
             if (/^\d{4}$/.test(roomParam)) {
@@ -3747,6 +3972,12 @@
                 const codeInput = document.getElementById('join-code-input');
                 if (codeInput) codeInput.value = roomParam;
                 showToast(`קוד חדר ${roomParam} הוזן אוטומטית! בחרו תפקיד והצטרפו 🔗`);
+                return;
+            }
+
+            const modeParam = (params.get('mode') || '').trim();
+            if (modeParam === 'single' || modeParam === 'multi' || modeParam === 'join') {
+                switchSetupTab(modeParam);
                 return;
             }
 

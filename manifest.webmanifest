@@ -1,0 +1,90 @@
+{
+  "id": "./",
+  "name": "צא מזה - משחק המילים החברתי",
+  "short_name": "צא מזה",
+  "description": "משחק המילים החברתי בעברית למכשיר בודד או לריבוי מכשירים בזמן אמת.",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "categories": [
+    "games",
+    "entertainment",
+    "social"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "משחק במכשיר בודד",
+      "short_name": "מכשיר בודד",
+      "description": "פתיחת משחק מהיר במכשיר אחד",
+      "url": "./?mode=single",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "חדר קבוצות",
+      "short_name": "חדר קבוצות",
+      "description": "פתיחת חדר לריבוי מכשירים",
+      "url": "./?mode=multi",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "הצטרפות לחדר",
+      "short_name": "הצטרפות",
+      "description": "הצטרפות לחדר קיים עם קוד",
+      "url": "./?mode=join",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
