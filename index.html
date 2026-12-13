@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>צא מזה - משחק המילים החברתי</title>
+    <meta name="description" content="צא מזה - משחק המילים החברתי בעברית למכשיר בודד או לריבוי מכשירים בזמן אמת.">
+    <meta name="theme-color" content="#FAF7F2">
+    <meta property="og:title" content="צא מזה - משחק המילים החברתי">
+    <meta property="og:description" content="משחק המילים החברתי צא מזה בעברית עם 360+ מילים, תחנות גניבה, ומצב מרובה מכשירים בזמן אמת.">
+    <meta property="og:type" content="website">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF5A5F'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='900' font-size='38'%3E%D7%A6%3C/text%3E%3C/svg%3E">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PeerJS for serverless P2P multi-device rooms on GitHub Pages -->
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <!-- Google Fonts: Rubik & Heebo for crisp Hebrew typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Rubik:wght@500;700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'sans-serif'],
+                        display: ['Rubik', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FAF7F2',
+                        sand: '#F2ECE1',
+                        ink: '#1E293B',
+                        coral: {
+                            DEFAULT: '#FF5A5F',
+                            dark: '#E04348',
+                            light: '#FFE8E9'
+                        },
+                        teal: {
+                            DEFAULT: '#00A699',
+                            dark: '#008479',
+                            light: '#E0F5F3'
+                        },
+                        amber: {
+                            DEFAULT: '#FFB400',
+                            dark: '#D99800',
+                            light: '#FFF6DF'
+                        }
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'pulse-fast': 'pulse 0.8s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shake': 'shake 0.4s cubic-bezier(.36,.07,.19,.97) both',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.92) translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        },
+                        shake: {
+                            '10%, 90%': { transform: 'translate3d(-2px, 0, 0)' },
+                            '20%, 80%': { transform: 'translate3d(4px, 0, 0)' },
+                            '30%, 50%, 70%': { transform: 'translate3d(-6px, 0, 0)' },
+                            '40%, 60%': { transform: 'translate3d(6px, 0, 0)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF7F2;
+            color: #1E293B;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+        }
+        .card-shadow {
+            box-shadow: 0 12px 30px -8px rgba(30, 41, 59, 0.12), 0 4px 10px -2px rgba(30, 41, 59, 0.05);
+        }
+        .btn-3d {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+        }
+        /* Custom scrollbar for review list */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.04);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(30, 41, 59, 0.2);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- Top Navigation / Header -->
+    <header class="w-full max-w-2xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between z-20">
+        <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-coral text-white flex items-center justify-center font-display font-black text-2xl shadow-md transform -rotate-3">
+                צ
+            </div>
+            <div>
+                <h1 class="font-display font-black text-2xl leading-none tracking-tight text-ink">צא מזה</h1>
+                <span class="text-xs font-medium text-slate-500">משחק המילים החברתי</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Active Room Code Pill (Visible when in a multiplayer room) -->
+            <button id="room-code-pill" onclick="copyRoomCode()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-light border border-amber text-ink font-display font-bold text-sm shadow-sm hover:bg-amber/30 active:scale-95 transition" title="לחצו להעתקת קוד החדר">
+                <span class="w-2 h-2 rounded-full bg-teal animate-pulse"></span>
+                <span class="text-xs text-slate-600">חדר:</span>
+                <span id="header-room-code" class="font-black tracking-wider text-base">0000</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            </button>
+
+            <!-- Rules Help Button -->
+            <button id="btn-rules" onclick="toggleRulesModal(true)" class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 transition shadow-sm" title="חוקי המשחק">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </button>
+
+            <!-- Sound Toggle Button -->
+            <button id="btn-sound" onclick="toggleMute()" class="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 active:scale-95 transition shadow-sm" title="השתק / הפעל צלילים">
+                <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-teal" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+
+            <!-- Home / Reset Button (hidden on setup screen) -->
+            <button id="btn-home" onclick="confirmExitGame()" class="hidden p-2.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-coral active:scale-95 transition shadow-sm" title="חזרה לתפריט הראשי">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-3 flex flex-col justify-center">
+
+        <!-- ==========================================
+             SCREEN 1: GAME SETUP, MULTI-DEVICE & JOIN
+        =========================================== -->
+        <section id="screen-setup" class="space-y-5 animate-pop-in">
+            <!-- Mode Selector Tabs -->
+            <div class="grid grid-cols-3 gap-2 bg-sand p-1.5 rounded-3xl shadow-inner">
+                <button type="button" id="tab-single" onclick="switchSetupTab('single')" class="setup-tab-btn py-3 px-2 rounded-2xl font-display font-bold text-xs sm:text-sm bg-white text-ink shadow-sm transition flex flex-col items-center justify-center gap-1">
+                    <span class="text-lg">📱</span>
+                    <span>מכשיר בודד</span>
+                </button>
+                <button type="button" id="tab-multi" onclick="switchSetupTab('multi')" class="setup-tab-btn py-3 px-2 rounded-2xl font-display font-bold text-xs sm:text-sm text-slate-600 hover:bg-white/60 transition flex flex-col items-center justify-center gap-1">
+                    <span class="text-lg">📲</span>
+                    <span>חדר קבוצות</span>
+                </button>
+                <button type="button" id="tab-join" onclick="switchSetupTab('join')" class="setup-tab-btn py-3 px-2 rounded-2xl font-display font-bold text-xs sm:text-sm text-slate-600 hover:bg-white/60 transition flex flex-col items-center justify-center gap-1">
+                    <span class="text-lg">🔗</span>
+                    <span>הצטרפות לחדר</span>
+                </button>
+            </div>
+
+            <!-- PANEL A: JOIN EXISTING ROOM -->
+            <div id="panel-join" class="hidden bg-white rounded-3xl p-5 sm:p-6 card-shadow border border-slate-100 space-y-4 animate-pop-in">
+                <div>
+                    <h2 class="font-display font-black text-xl text-ink flex items-center gap-2">
+                        <span>🔗</span>
+                        הצטרפות לחדר קיים
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">הזינו את קוד החדר בן 4 הספרות ובחרו כיצד להצטרף</p>
+                </div>
+
+                <!-- Room Code Input -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-600 mb-1.5">קוד חדר (4 ספרות)</label>
+                    <input 
+                        type="tel" 
+                        id="join-code-input" 
+                        maxlength="4" 
+                        inputmode="numeric"
+                        placeholder="0000"
+                        oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                        class="w-full text-center font-display font-black text-3xl tracking-[0.4em] bg-cream border-2 border-slate-200 focus:border-teal focus:bg-white rounded-2xl py-3 px-4 text-ink outline-none transition"
+                    />
+                </div>
+
+                <!-- Join Role Toggle -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-600 mb-1.5">תפקיד המכשיר בחדר</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="join-role-team" onclick="selectJoinRole('team')" class="p-3 rounded-2xl border-2 border-teal bg-teal-light/40 text-right transition">
+                            <div class="font-display font-bold text-sm sm:text-base text-teal-dark">🎮 קבוצה שמשחקת</div>
+                            <div class="text-[11px] text-slate-600 mt-0.5">מכשיר קבוצה - נשחק מכאן כשיגיע תורנו</div>
+                        </button>
+                        <button type="button" id="join-role-spectator" onclick="selectJoinRole('spectator')" class="p-3 rounded-2xl border-2 border-slate-200 hover:border-teal text-right transition">
+                            <div class="font-display font-bold text-sm sm:text-base text-ink">👀 צופה בלבד</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">מעקב חי אחרי הטיימר והמילים שנחשפות</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Team Name Input (shown when joining as team) -->
+                <div id="join-team-name-wrapper">
+                    <label class="block text-sm font-bold text-slate-600 mb-1.5">שם הקבוצה / המכשיר שלך</label>
+                    <input 
+                        type="text" 
+                        id="join-team-name-input" 
+                        maxlength="22"
+                        placeholder="לדוגמה: האלופים, משפחת כהן..."
+                        onkeydown="if(event.key === 'Enter') joinExistingRoom()"
+                        class="w-full bg-cream border-2 border-slate-200 focus:border-teal focus:bg-white rounded-2xl px-4 py-3 font-bold text-ink outline-none transition"
+                    />
+                </div>
+
+                <button id="btn-join-room" onclick="joinExistingRoom()" class="w-full py-4 rounded-3xl bg-teal hover:bg-teal-dark text-white font-display font-black text-xl shadow-lg shadow-teal/25 btn-3d">
+                    כניסה לחדר 🚀
+                </button>
+            </div>
+
+            <!-- PANEL B: HOST SETUP (SINGLE DEVICE OR MULTI-DEVICE) -->
+            <div id="panel-host-setup" class="space-y-5">
+                <!-- Single Device Teams Card -->
+                <div id="single-teams-card" class="bg-white rounded-3xl p-5 card-shadow border border-slate-100">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <h2 class="font-display font-bold text-lg text-ink flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-coral"></span>
+                                הקבוצות המשתתפות
+                            </h2>
+                            <p class="text-xs text-slate-500">מעבירים מכשיר אחד בין הקבוצות (וצופים יכולים להתחבר עם קוד)</p>
+                        </div>
+                        <button id="btn-add-team" onclick="addTeam()" class="text-sm font-bold text-teal bg-teal-light hover:bg-teal/20 px-3 py-1.5 rounded-xl transition flex items-center gap-1 shrink-0">
+                            <span>+ הוסף קבוצה</span>
+                        </button>
+                    </div>
+                    <div id="teams-container" class="space-y-2.5">
+                        <!-- Dynamic team inputs rendered here -->
+                    </div>
+                </div>
+
+                <!-- Multi-Device Host Team Card -->
+                <div id="multi-host-card" class="hidden bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-3">
+                    <div>
+                        <h2 class="font-display font-bold text-lg text-ink flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-teal"></span>
+                            פתיחת חדר לריבוי מכשירים
+                        </h2>
+                        <p class="text-xs text-slate-500">כל קבוצה תתחבר מהמכשיר שלה ותשחק ישירות ממנו כשיגיע תורה!</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-600 mb-1.5">שם הקבוצה של המכשיר שלך (המארח)</label>
+                        <input 
+                            type="text" 
+                            id="host-multi-team-name" 
+                            value="קבוצה א׳"
+                            maxlength="22"
+                            placeholder="הזינו את שם הקבוצה שלכם..."
+                            class="w-full bg-cream border-2 border-slate-200 focus:border-teal focus:bg-white rounded-2xl px-4 py-3 font-bold text-ink outline-none transition"
+                        />
+                    </div>
+                </div>
+
+                <!-- Shared Game Settings Card -->
+                <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-5">
+                    <h2 class="font-display font-bold text-lg text-ink flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber"></span>
+                        הגדרות משחק
+                    </h2>
+
+                    <!-- Category / Word Pack -->
+                    <div>
+                        <label class="block text-sm font-bold text-slate-600 mb-2">קטגוריית מילים</label>
+                        <div class="grid grid-cols-2 gap-2.5" id="category-selector">
+                            <button type="button" data-cat="family" onclick="selectCategory('family')" class="cat-btn text-right p-3 rounded-2xl border-2 border-slate-200 hover:border-teal transition">
+                                <div class="font-display font-bold text-base">👨‍👩‍👧‍👦 משפחתי / קליל</div>
+                                <div class="text-xs text-slate-500 mt-0.5">מילים יומיומיות לכל הגילאים</div>
+                            </button>
+                            <button type="button" data-cat="classic" onclick="selectCategory('classic')" class="cat-btn text-right p-3 rounded-2xl border-2 border-teal bg-teal-light/40 transition">
+                                <div class="font-display font-bold text-base text-teal-dark">🎯 קלאסי</div>
+                                <div class="text-xs text-slate-600 mt-0.5">החוויה המקורית והמאוזנת</div>
+                            </button>
+                            <button type="button" data-cat="challenging" onclick="selectCategory('challenging')" class="cat-btn text-right p-3 rounded-2xl border-2 border-slate-200 hover:border-teal transition">
+                                <div class="font-display font-bold text-base">🧠 מאתגר / מבוגרים</div>
+                                <div class="text-xs text-slate-500 mt-0.5">מושגים, ביטויים ותרבות</div>
+                            </button>
+                            <button type="button" data-cat="mixed" onclick="selectCategory('mixed')" class="cat-btn text-right p-3 rounded-2xl border-2 border-slate-200 hover:border-teal transition">
+                                <div class="font-display font-bold text-base">🎲 הכל מעורבב</div>
+                                <div class="text-xs text-slate-500 mt-0.5">מיקס מכל הקטגוריות יחד</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Duration & Target Score Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Turn Duration -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-600 mb-2">זמן לסיבוב (שניות)</label>
+                            <div class="grid grid-cols-4 gap-1.5 bg-sand p-1.5 rounded-2xl" id="duration-selector">
+                                <button type="button" data-dur="30" onclick="selectDuration(30)" class="dur-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">30</button>
+                                <button type="button" data-dur="45" onclick="selectDuration(45)" class="dur-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">45</button>
+                                <button type="button" data-dur="60" onclick="selectDuration(60)" class="dur-btn py-2 rounded-xl font-display font-bold text-sm bg-white text-ink shadow-sm transition">60</button>
+                                <button type="button" data-dur="90" onclick="selectDuration(90)" class="dur-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">90</button>
+                            </div>
+                        </div>
+
+                        <!-- Target Score -->
+                        <div>
+                            <label class="block text-sm font-bold text-slate-600 mb-2">ניקוד לניצחון</label>
+                            <div class="grid grid-cols-4 gap-1.5 bg-sand p-1.5 rounded-2xl" id="target-selector">
+                                <button type="button" data-target="20" onclick="selectTarget(20)" class="target-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">20</button>
+                                <button type="button" data-target="30" onclick="selectTarget(30)" class="target-btn py-2 rounded-xl font-display font-bold text-sm bg-white text-ink shadow-sm transition">30</button>
+                                <button type="button" data-target="40" onclick="selectTarget(40)" class="target-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">40</button>
+                                <button type="button" data-target="50" onclick="selectTarget(50)" class="target-btn py-2 rounded-xl font-display font-bold text-sm text-slate-600 hover:bg-white/60 transition">50</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Skip Penalty Toggle -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div>
+                            <div class="font-bold text-ink text-sm">עונש על דילוג (1- נקודה)</div>
+                            <div class="text-xs text-slate-500">מוריד נקודה על כל מילה שמדלגים עליה</div>
+                        </div>
+                        <button type="button" id="toggle-penalty" onclick="toggleSkipPenalty()" role="switch" aria-checked="true" class="w-14 h-8 rounded-full bg-coral p-1 transition-colors duration-200 flex items-center">
+                            <span id="toggle-penalty-knob" class="w-6 h-6 rounded-full bg-white shadow-md transform -translate-x-6 transition-transform duration-200"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Start Game CTA -->
+                <button id="btn-start-host" onclick="handleHostStartClick()" class="w-full py-4 rounded-3xl bg-coral hover:bg-coral-dark text-white font-display font-black text-xl shadow-lg shadow-coral/30 btn-3d flex items-center justify-center gap-2">
+                    <span id="btn-start-host-text">התחל משחק (מכשיר בודד)!</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 transform rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                    </svg>
+                </button>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 1.5: MULTI-DEVICE LOBBY
+        =========================================== -->
+        <section id="screen-lobby" class="hidden space-y-5 animate-pop-in">
+            <!-- Big Room Code Card -->
+            <div class="bg-white rounded-3xl p-6 card-shadow border-2 border-amber text-center space-y-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-light text-amber-dark font-bold text-xs">
+                    לובי חדר מרובה מכשירים
+                </span>
+                <p class="text-sm text-slate-500">שתפו את קוד החדר עם שאר הקבוצות כדי שיצטרפו מהטלפון שלהן:</p>
+                <div class="flex items-center justify-center gap-2.5 pt-1 flex-wrap">
+                    <div id="lobby-room-code" class="font-display font-black text-5xl sm:text-6xl tracking-[0.25em] text-ink bg-cream px-6 py-3 rounded-2xl border border-slate-200">
+                        0000
+                    </div>
+                    <button onclick="copyRoomCode()" class="p-3.5 rounded-2xl bg-teal hover:bg-teal-dark text-white font-display font-bold text-sm shadow-md btn-3d flex flex-col items-center gap-1" title="העתק קוד חדר">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <span>העתק קוד</span>
+                    </button>
+                    <button onclick="shareRoomLink()" class="p-3.5 rounded-2xl bg-coral hover:bg-coral-dark text-white font-display font-bold text-sm shadow-md btn-3d flex flex-col items-center gap-1" title="שתף קישור הצטרפות">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                        </svg>
+                        <span>שתף קישור</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Connected Teams List -->
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-display font-bold text-lg text-ink flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-teal animate-ping"></span>
+                        קבוצות מחוברות (<span id="lobby-teams-count">1</span>/4)
+                    </h3>
+                    <button id="btn-lobby-add-local" onclick="addLocalTeamInLobby()" class="hidden text-xs font-bold text-teal bg-teal-light hover:bg-teal/20 px-3 py-1.5 rounded-xl transition">
+                        + הוסף קבוצה מקומית
+                    </button>
+                </div>
+
+                <div id="lobby-teams-list" class="space-y-2.5">
+                    <!-- Dynamic connected teams -->
+                </div>
+
+                <div id="lobby-waiting-hint" class="text-xs text-slate-400 text-center pt-1">
+                    ממתינים שלפחות 2 קבוצות יתחברו לחדר...
+                </div>
+            </div>
+
+            <!-- Lobby Host Start Button vs Guest Waiting Banner -->
+            <div id="lobby-host-controls" class="space-y-2">
+                <button id="btn-lobby-start" onclick="startMultiDeviceMatch()" disabled class="w-full py-4 rounded-3xl bg-slate-300 text-slate-500 font-display font-black text-xl transition flex items-center justify-center gap-2 cursor-not-allowed">
+                    <span>ממתין לקבוצה נוספת (1/2)</span>
+                </button>
+            </div>
+
+            <div id="lobby-guest-controls" class="hidden bg-teal-light/60 border border-teal/30 rounded-3xl p-4 text-center space-y-1">
+                <div class="font-display font-bold text-teal-dark text-base">אתם מחוברים לחדר! 🎉</div>
+                <p class="text-xs text-slate-600">המתינו שהמארח ילחץ על "התחל משחק" לאחר שכל הקבוצות יצטרפו.</p>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 2: PRE-TURN (PASS THE DEVICE OR MY TURN)
+        =========================================== -->
+        <section id="screen-preturn" class="hidden space-y-5 animate-pop-in">
+            <!-- Room Invite Banner -->
+            <div id="preturn-room-banner" class="bg-amber-light/80 border border-amber rounded-3xl p-4 flex items-center justify-between gap-3">
+                <div>
+                    <div class="text-xs font-bold text-amber-dark">קוד חדר להצטרפות מהטלפונים:</div>
+                    <div class="text-xs text-slate-600">שחקנים אחרים יכולים להתחבר ולעקוב בזמן אמת</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyRoomCode()" class="flex items-center gap-2 bg-white px-3.5 py-2 rounded-2xl border border-amber shadow-sm hover:bg-cream active:scale-95 transition">
+                        <span id="preturn-room-code" class="font-display font-black text-2xl tracking-widest text-ink">0000</span>
+                        <span class="text-xs font-bold text-teal">העתק</span>
+                    </button>
+                    <button onclick="shareRoomLink()" class="px-3 py-2.5 rounded-2xl bg-coral hover:bg-coral-dark text-white text-xs font-display font-bold shadow-sm active:scale-95 transition" title="שתף קישור הזמנה">
+                        קישור 🔗
+                    </button>
+                </div>
+            </div>
+
+            <!-- Current Standings Mini-Board -->
+            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">לוח התקדמות ותחנות</span>
+                    <span class="text-xs font-bold text-amber-dark bg-amber-light px-2.5 py-0.5 rounded-full">יעד: <span id="preturn-target">30</span> משבצות</span>
+                </div>
+                <div id="preturn-scoreboard" class="space-y-3">
+                    <!-- Dynamic board track & team tokens -->
+                </div>
+            </div>
+
+            <!-- Pass Device / Active Team Hero Card -->
+            <div id="preturn-hero-card" class="bg-white rounded-3xl p-7 card-shadow border-2 border-slate-100 text-center space-y-4">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-sand text-slate-600 font-bold text-sm">
+                    <span>סיבוב <span id="round-number">1</span></span>
+                </div>
+
+                <!-- Special Steal Station Alert (Shown when active team is on a steal square!) -->
+                <div id="preturn-steal-alert" class="hidden bg-amber-light border-2 border-amber rounded-2xl p-4 text-center space-y-1 animate-pop-in">
+                    <div class="font-display font-black text-lg text-amber-dark flex items-center justify-center gap-1.5">
+                        <span>⭐</span>
+                        <span>תחנת גניבה מיוחדת! (5 כרטיסיות לכולם)</span>
+                    </div>
+                    <p class="text-xs text-slate-700 leading-relaxed">
+                        נחתתם על תחנת גניבה! בסיבוב זה תסבירו <strong>5 מילים ברצף</strong> ללא שעון חול – ו<strong>כל הקבוצות</strong> מתחרות לנחש! על כל מילה, הקבוצה שניחשה ראשונה זוכה בצעד קדימה.
+                    </p>
+                </div>
+                
+                <div class="space-y-1">
+                    <p id="preturn-subtitle" class="text-slate-500 font-medium text-base">העבירו את המכשיר למסביר/ה של</p>
+                    <h2 id="active-team-name" class="font-display font-black text-4xl sm:text-5xl text-coral tracking-tight py-1">
+                        קבוצה א׳
+                    </h2>
+                </div>
+
+                <div id="preturn-normal-desc" class="bg-cream rounded-2xl p-4 text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
+                    הסבירו כמה שיותר מילים ב-<strong id="preturn-duration" class="text-ink">60</strong> שניות בלי להשתמש במילה עצמה או בשורש שלה!
+                </div>
+
+                <div class="pt-2">
+                    <button id="btn-start-turn" onclick="startTurn()" class="w-full py-5 rounded-3xl bg-teal hover:bg-teal-dark text-white font-display font-black text-2xl shadow-lg shadow-teal/30 btn-3d">
+                        התחל סיבוב! 🚀
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 3: ACTIVE TURN
+        =========================================== -->
+        <section id="screen-turn" class="hidden flex-col justify-between h-full space-y-4">
+            <!-- Top Status Bar: Team, Live Score & Timer -->
+            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span id="turn-team-badge" class="w-3 h-3 rounded-full bg-coral"></span>
+                        <span id="turn-team-name" class="font-display font-bold text-lg text-ink truncate max-w-[140px] sm:max-w-[200px]">קבוצה א׳</span>
+                    </div>
+
+                    <!-- Live Turn Score (Standard Mode) -->
+                    <div id="turn-live-score-box" class="flex items-center gap-1.5 bg-sand px-3.5 py-1 rounded-2xl">
+                        <span class="text-xs font-bold text-slate-500">בסיבוב זה:</span>
+                        <span id="turn-live-score" class="font-display font-black text-xl text-ink">0</span>
+                    </div>
+
+                    <!-- Countdown Number (Standard Mode) -->
+                    <div id="timer-box" class="flex items-center gap-1.5 bg-teal-light text-teal-dark px-3.5 py-1 rounded-2xl transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span id="timer-display" class="font-display font-black text-2xl tabular-nums">60</span>
+                    </div>
+
+                    <!-- 5-Card Station Counter (Steal Station Mode) -->
+                    <div id="station-counter-box" class="hidden items-center gap-1.5 bg-amber-light border border-amber text-amber-dark px-3.5 py-1 rounded-2xl">
+                        <span class="text-xs font-bold">כרטיסייה</span>
+                        <span id="station-card-progress" class="font-display font-black text-xl">1 / 5</span>
+                    </div>
+                </div>
+
+                <!-- Visual Progress Bar -->
+                <div id="timer-bar-wrapper" class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="timer-progress" class="h-full bg-teal transition-all duration-200 ease-linear rounded-full" style="width: 100%;"></div>
+                </div>
+            </div>
+
+            <!-- Last Word / Steal Mode Banner (Hidden until time = 0 or Steal Station) -->
+            <div id="last-word-banner" class="hidden bg-amber text-ink rounded-2xl p-3 text-center font-display font-black text-base sm:text-lg shadow-md">
+                ⏰ נגמר הזמן! מילה אחרונה - כולם יכולים לנחש!
+            </div>
+
+            <!-- Centerpiece Word Card -->
+            <div id="word-card" class="flex-1 min-h-[220px] sm:min-h-[260px] bg-white rounded-[2rem] p-6 card-shadow border-2 border-slate-100 flex flex-col items-center justify-center text-center relative overflow-hidden">
+                <span id="word-category-tag" class="absolute top-4 right-4 text-xs font-bold px-2.5 py-1 rounded-full bg-sand text-slate-500">
+                    קלאסי
+                </span>
+                
+                <div id="current-word" class="font-display font-black text-4xl sm:text-6xl text-ink leading-tight break-words max-w-full px-2">
+                    מילה לדוגמה
+                </div>
+
+                <p id="keyboard-hint-text" class="text-xs text-slate-400 mt-4 hidden sm:block">
+                    קיצורי מקלדת: רווח / חץ ימינה = הצלחנו | חץ שמאלה = דלג
+                </p>
+            </div>
+
+            <!-- Standard Action Buttons (Active during countdown) -->
+            <div id="standard-controls" class="grid grid-cols-2 gap-3.5 pt-1">
+                <button id="btn-skip" onclick="handleWordAction('skip')" class="py-5 sm:py-6 rounded-3xl bg-coral hover:bg-coral-dark text-white font-display font-black text-xl sm:text-2xl shadow-lg shadow-coral/25 btn-3d flex flex-col items-center justify-center gap-0.5">
+                    <span>דלג</span>
+                    <span id="skip-btn-subtext" class="text-xs font-sans font-bold opacity-90">(-1 נקודה)</span>
+                </button>
+
+                <button id="btn-correct" onclick="handleWordAction('correct')" class="py-5 sm:py-6 rounded-3xl bg-teal hover:bg-teal-dark text-white font-display font-black text-xl sm:text-2xl shadow-lg shadow-teal/25 btn-3d flex flex-col items-center justify-center gap-0.5">
+                    <span>הצלחנו!</span>
+                    <span class="text-xs font-sans font-bold opacity-90">(+1 נקודה)</span>
+                </button>
+            </div>
+
+            <!-- Steal / Last Word / 5-Card Station Controls -->
+            <div id="steal-controls" class="hidden space-y-2.5 pt-1 animate-pop-in">
+                <div id="steal-controls-prompt" class="text-center text-xs font-bold text-slate-500">מי ניחש את המילה האחרונה?</div>
+                <div id="steal-team-buttons" class="grid grid-cols-2 gap-2.5">
+                    <!-- Dynamic buttons for active team + rival teams -->
+                </div>
+                <button id="btn-steal-none" onclick="resolveLastWord(null)" class="w-full py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-display font-bold text-base transition">
+                    אף אחד לא ניחש (סיום סיבוב)
+                </button>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 4: TURN REVIEW & SCOREBOARD
+        =========================================== -->
+        <section id="screen-review" class="hidden space-y-5 animate-pop-in">
+            <!-- Turn Summary Header -->
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                    <div>
+                        <span class="text-xs font-bold text-slate-400">סיכום סיבוב</span>
+                        <h2 id="review-team-name" class="font-display font-black text-2xl text-ink">קבוצה א׳</h2>
+                    </div>
+                    <div class="text-left bg-sand px-4 py-2 rounded-2xl">
+                        <span class="block text-xs font-bold text-slate-500">סה״כ בסיבוב</span>
+                        <span id="review-net-score" class="font-display font-black text-2xl text-teal">+5</span>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-500 mb-3">
+                    💡 לחצו על מילה כדי לשנות את הסטטוס שלה (למשל אם נאמר השורש בטעות או לחיצה שגויה):
+                </p>
+
+                <!-- Played Words List -->
+                <div id="review-words-list" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+                    <!-- Dynamic list of words played this turn -->
+                </div>
+            </div>
+
+            <!-- Updated Overall Scoreboard -->
+            <div class="bg-white rounded-3xl p-5 card-shadow border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-display font-bold text-base text-ink">טבלת ניקוד כללית</h3>
+                    <span class="text-xs font-bold text-slate-500">יעד: <span id="review-target">30</span> נק׳</span>
+                </div>
+                <div id="review-scoreboard" class="space-y-3">
+                    <!-- Dynamic progress bars -->
+                </div>
+            </div>
+
+            <!-- Next Turn CTA -->
+            <button id="btn-next-turn" onclick="proceedAfterReview()" class="w-full py-4 rounded-3xl bg-ink hover:bg-slate-800 text-white font-display font-black text-xl shadow-lg btn-3d">
+                אישור והמשך לתור הבא ⬅️
+            </button>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 5: VICTORY SCREEN
+        =========================================== -->
+        <section id="screen-victory" class="hidden space-y-6 text-center animate-pop-in relative">
+            <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+            <div class="bg-white rounded-[2rem] p-8 card-shadow border-2 border-amber relative overflow-hidden">
+                <div class="text-6xl mb-3 animate-bounce">🏆</div>
+                <span class="inline-block px-4 py-1 rounded-full bg-amber-light text-amber-dark font-bold text-sm mb-2">
+                    יש לנו מנצחים!
+                </span>
+                <h2 id="winner-team-name" class="font-display font-black text-4xl sm:text-5xl text-coral mb-2">
+                    קבוצה א׳
+                </h2>
+                <p class="text-slate-600 font-medium">
+                    כל הכבוד! הגעתם ליעד הניקוד וניצחתם במשחק!
+                </p>
+
+                <!-- Final Standings -->
+                <div class="mt-6 pt-5 border-t border-slate-100 text-right space-y-2.5">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">דירוג סופי</h3>
+                    <div id="victory-standings" class="space-y-2">
+                        <!-- Final ranked teams -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="victory-host-actions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button onclick="rematchSameSettings()" class="py-4 rounded-3xl bg-teal hover:bg-teal-dark text-white font-display font-black text-lg shadow-lg shadow-teal/25 btn-3d">
+                    סיבוב חוזר 🔄
+                </button>
+                <button onclick="resetToSetup()" class="py-4 rounded-3xl bg-white hover:bg-slate-50 text-ink border-2 border-slate-200 font-display font-black text-lg btn-3d">
+                    משחק חדש (הגדרות)
+                </button>
+            </div>
+            <div id="victory-spectator-actions" class="hidden">
+                <button onclick="leaveRoomToSetup()" class="w-full py-4 rounded-3xl bg-white hover:bg-slate-50 text-ink border-2 border-slate-200 font-display font-black text-lg btn-3d">
+                    יציאה מהחדר
+                </button>
+            </div>
+        </section>
+
+
+        <!-- ==========================================
+             SCREEN 6: SPECTATOR / OTHER TEAMS LIVE VIEW
+        =========================================== -->
+        <section id="screen-spectator" class="hidden space-y-4 animate-pop-in">
+            <!-- Spectator Status Header -->
+            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span id="spec-role-badge" class="px-2.5 py-1 rounded-xl bg-teal-light text-teal-dark font-display font-bold text-xs flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-teal animate-ping"></span>
+                        צפייה חיה
+                    </span>
+                    <span class="text-xs font-bold text-slate-500">סיבוב <span id="spec-round-number">1</span></span>
+                </div>
+                <div class="text-xs font-bold text-slate-400">
+                    יעד: <span id="spec-target-score" class="text-ink">30</span> נק׳
+                </div>
+            </div>
+
+            <!-- Live Scoreboard Strip -->
+            <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100">
+                <div id="spec-scoreboard" class="grid grid-cols-2 gap-2.5">
+                    <!-- Dynamic team score cards -->
+                </div>
+            </div>
+
+            <!-- State A: Waiting for next turn (Pre-turn) -->
+            <div id="spec-state-preturn" class="bg-white rounded-3xl p-7 card-shadow border border-slate-100 text-center space-y-3">
+                <div class="text-4xl">⏳</div>
+                <div id="spec-preturn-steal-badge" class="hidden inline-block px-3 py-1 rounded-full bg-amber text-ink font-display font-black text-xs">
+                    ⭐ תחנת גניבה! 5 כרטיסיות לכולם!
+                </div>
+                <p class="text-sm font-medium text-slate-500">הסיבוב הבא עומד להתחיל! תורם של:</p>
+                <h2 id="spec-next-team-name" class="font-display font-black text-3xl sm:text-4xl text-coral">
+                    קבוצה א׳
+                </h2>
+                <p class="text-xs text-slate-400 pt-1">ממתינים שהמסביר/ה ילחץ על "התחל סיבוב"...</p>
+            </div>
+
+            <!-- State B: Active Turn (Live Timer + Masked Current Word + Revealed Words Feed) -->
+            <div id="spec-state-turn" class="hidden space-y-4">
+                <!-- Live Countdown Card -->
+                <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span id="spec-turn-team-badge" class="w-3 h-3 rounded-full bg-coral"></span>
+                            <span id="spec-turn-team-name" class="font-display font-bold text-lg text-ink">קבוצה א׳</span>
+                        </div>
+                        <div id="spec-timer-box" class="flex items-center gap-1.5 bg-teal-light text-teal-dark px-4 py-1.5 rounded-2xl">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span id="spec-timer-display" class="font-display font-black text-3xl tabular-nums">60</span>
+                        </div>
+                        <div id="spec-station-box" class="hidden items-center gap-1.5 bg-amber-light border border-amber text-amber-dark px-3.5 py-1 rounded-2xl">
+                            <span class="text-xs font-bold">כרטיסייה</span>
+                            <span id="spec-station-progress" class="font-display font-black text-xl">1 / 5</span>
+                        </div>
+                    </div>
+
+                    <div id="spec-timer-bar-wrapper" class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="spec-timer-progress" class="h-full bg-teal transition-all duration-200 ease-linear rounded-full" style="width: 100%;"></div>
+                    </div>
+
+                    <!-- Masked Current Word Indicator (Protects secret word!) -->
+                    <div id="spec-secret-word-box" class="bg-cream border-2 border-dashed border-slate-300 rounded-2xl p-4 text-center">
+                        <div class="flex items-center justify-center gap-2 text-slate-600 font-display font-bold text-base">
+                            <span>🔒</span>
+                            <span>המסביר/ה מתאר/ת כעת מילה חסויה...</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">המילה תיחשף כאן מיד כשיסומן "הצלחנו" או "דלג"</p>
+                    </div>
+
+                    <!-- Last Word / Steal Banner for Spectators -->
+                    <div id="spec-last-word-banner" class="hidden bg-amber text-ink rounded-2xl p-3.5 text-center font-display font-black text-base shadow-sm animate-bounce">
+                        ⏰ נגמר הזמן! מילה אחרונה - כולם יכולים לנחש!
+                    </div>
+                </div>
+
+                <!-- Live Revealed Words Feed -->
+                <div class="bg-white rounded-3xl p-4 card-shadow border border-slate-100 space-y-2.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <h3 class="font-display font-bold text-base text-ink flex items-center gap-2">
+                            <span>📜</span>
+                            <span>מילים שנחשפו בסיבוב זה</span>
+                        </h3>
+                        <span id="spec-turn-net-score" class="font-display font-black text-lg text-teal">0</span>
+                    </div>
+                    <div id="spec-live-words-feed" class="max-h-60 overflow-y-auto space-y-2 pr-1">
+                        <div class="text-center text-slate-400 py-6 text-sm">עדיין לא נחשפו מילים בסיבוב זה...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- State C: Turn Review (Live Synced with Active Team/Host Edits) -->
+            <div id="spec-state-review" class="hidden bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="text-xs font-bold text-amber-dark bg-amber-light px-2.5 py-0.5 rounded-full">סיכום סיבוב</span>
+                        <h3 id="spec-review-team-name" class="font-display font-black text-xl text-ink mt-1">קבוצה א׳</h3>
+                    </div>
+                    <div class="text-left bg-sand px-3.5 py-1.5 rounded-2xl">
+                        <span class="block text-[11px] font-bold text-slate-500">ניקוד בסיבוב</span>
+                        <span id="spec-review-net-score" class="font-display font-black text-2xl text-teal">+0</span>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500">בודקים ומאשרים את מילות הסיבוב (מתעדכן בזמן אמת):</p>
+                <div id="spec-review-words-list" class="max-h-64 overflow-y-auto space-y-2 pr-1">
+                    <!-- Dynamic synced review list -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==========================================
+         MODALS (Rules & Exit Confirmation)
+    =========================================== -->
+    <!-- Rules Modal -->
+    <div id="modal-rules" class="hidden fixed inset-0 bg-ink/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 card-shadow animate-pop-in space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-display font-black text-xl text-ink">איך משחקים צא מזה?</h3>
+                <button onclick="toggleRulesModal(false)" class="p-1.5 rounded-xl bg-slate-100 text-slate-500 hover:text-ink">
+                    ✕
+                </button>
+            </div>
+            <ul class="space-y-3 text-sm text-slate-600 leading-relaxed">
+                <li class="flex items-start gap-2.5">
+                    <span class="text-lg">🗣️</span>
+                    <span><strong>המטרה:</strong> להסביר לחברי הקבוצה שלך כמה שיותר מילים לפני שהזמן נגמר.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-lg">🚫</span>
+                    <span><strong>מה אסור?</strong> אסור להגיד את המילה עצמה, חלק ממנה, מילה מאותו שורש או תרגום לשפה אחרת.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-lg">✅</span>
+                    <span><strong>ניקוד:</strong> כל ניחוש נכון מזכה ב-<strong>1+ נקודה</strong>. דילוג מוריד <strong>1- נקודה</strong> (אם מופעל בהגדרות).</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-lg">⏰</span>
+                    <span><strong>מילה אחרונה:</strong> כשהזמן נגמר, המילה שעל המסך פתוחה לניחוש של <strong>כל הקבוצות</strong>! מי שמנחש ראשון זוכה בנקודה.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-lg">⭐</span>
+                    <span><strong>תחנות גניבה על הלוח:</strong> חלק מהמשבצות במסלול הן <strong>תחנות גניבה</strong>. קבוצה שעוצרת על משבצת כזו מקבלת בתורה הבא <strong>5 כרטיסיות פתוחות לכולם</strong> (ללא שעון) – ומי שמנחש ראשון כל כרטיסייה מתקדם!</span>
+                </li>
+            </ul>
+            <button onclick="toggleRulesModal(false)" class="w-full py-3 rounded-2xl bg-teal text-white font-display font-bold text-base">
+                הבנתי, בואו נשחק!
+            </button>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No browser alert/confirm) -->
+    <div id="modal-confirm" class="hidden fixed inset-0 bg-ink/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 card-shadow animate-pop-in text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-coral-light text-coral mx-auto flex items-center justify-center text-2xl font-black">
+                !
+            </div>
+            <h3 id="confirm-modal-title" class="font-display font-black text-xl text-ink">לצאת מהמשחק הנוכחי?</h3>
+            <p id="confirm-modal-desc" class="text-sm text-slate-500">הניקוד והתקדמות המשחק הנוכחי יאבדו.</p>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="closeConfirmModal()" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+                    המשך במשחק
+                </button>
+                <button onclick="executeExitRoom()" class="py-3 rounded-2xl bg-coral hover:bg-coral-dark text-white font-bold text-sm">
+                    צא לתפריט
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-ink text-white px-5 py-2.5 rounded-2xl text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+        הודעה
+    </div>
+
+    <!-- ==========================================
+         APPLICATION LOGIC, WEBRTC P2P SYNC & HEBREW WORD BANK
+    =========================================== -->
+    <script type="module">
+        /**
+         * Serverless WebRTC P2P Room Sync (PeerJS) & Client Identity
+         * Works 100% client-side on GitHub Pages with no backend or API keys required.
+         */
+        function getOrCreateClientId() {
+            const storageKey = 'word_escape_client_id';
+            try {
+                let id = sessionStorage.getItem(storageKey);
+                if (!id) {
+                    const rand = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                        ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+                        : Math.random().toString(36).slice(2, 14);
+                    id = `p_${rand}`;
+                    sessionStorage.setItem(storageKey, id);
+                }
+                return id;
+            } catch (e) {
+                return `p_${Math.random().toString(36).slice(2, 14)}`;
+            }
+        }
+
+        const currentUser = { uid: getOrCreateClientId() };
+        const PEER_PREFIX = 'word-escape-room-v1-';
+        const PEER_CONFIG = {
+            debug: 0,
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:stun.cloudflare.com:3478' }
+                ]
+            }
+        };
+
+        const p2p = {
+            peer: null,
+            isHostPeer: false,
+            hostConn: null,
+            connections: new Map(),
+            hostRoomData: null,
+            keepaliveInterval: null,
+            intentionallyClosing: false
+        };
+
+        function isP2PAvailable() {
+            return typeof window.Peer === 'function';
+        }
+
+        function closeP2PRoom(notifyGuests = false) {
+            p2p.intentionallyClosing = true;
+            clearInterval(p2p.keepaliveInterval);
+            p2p.keepaliveInterval = null;
+
+            if (notifyGuests && p2p.isHostPeer) {
+                p2p.connections.forEach((conn) => {
+                    try {
+                        if (conn.open) conn.send({ type: 'room_closed' });
+                    } catch (e) {}
+                });
+            }
+
+            p2p.connections.forEach((conn) => {
+                try { conn.close(); } catch (e) {}
+            });
+            p2p.connections.clear();
+
+            if (p2p.hostConn) {
+                try { p2p.hostConn.close(); } catch (e) {}
+                p2p.hostConn = null;
+            }
+
+            if (p2p.peer) {
+                try { p2p.peer.destroy(); } catch (e) {}
+                p2p.peer = null;
+            }
+
+            p2p.isHostPeer = false;
+            p2p.hostRoomData = null;
+            setTimeout(() => { p2p.intentionallyClosing = false; }, 0);
+        }
+
+        function broadcastRoomStateToGuests(data, excludePeerId = null) {
+            p2p.connections.forEach((conn, peerId) => {
+                if (excludePeerId && peerId === excludePeerId) return;
+                if (conn.open) {
+                    try {
+                        conn.send({ type: 'state', data });
+                    } catch (e) {
+                        console.warn('Failed to send state to peer:', peerId, e);
+                    }
+                }
+            });
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (p2p.isHostPeer && state.roomCode) {
+                closeP2PRoom(true);
+            }
+        });
+
+        /**
+         * Curated Hebrew Word Bank (360 distinct words across 3 categories)
+         */
+        const WORD_BANK = {
+            family: [
+                "כלב", "חתול", "גלידה", "פיצה", "שוקולד", "ים", "שמש", "ירח", "כוכב", "מטוס",
+                "רכבת", "אופניים", "כדורגל", "כדורסל", "שחייה", "בית ספר", "גן ילדים", "מורה", "תלמיד", "עפרון",
+                "מחברת", "תיק", "מחשב", "טלפון", "טלוויזיה", "ספר", "סיפור", "מלך", "מלכה", "נסיכה",
+                "דרקון", "דינוזאור", "פיל", "אריה", "קוף", "ג'ירפה", "דולפין", "כריש", "פרפר", "דבורה",
+                "דבש", "תפוח", "בננה", "תות", "אבטיח", "ענבים", "מלפפון", "עגבנייה", "גזר", "תפוח אדמה",
+                "פלאפל", "חומוס", "פיתה", "ביצה", "חלב", "לחם", "עוגה", "יום הולדת", "בלון", "מתנה",
+                "נר", "שבת", "חג", "חנוכייה", "סביבון", "שופר", "סוכה", "מצה", "אוזן המן", "תחפושת",
+                "ליצן", "קרקס", "קוסם", "שפן", "כובע", "משקפיים", "מטרייה", "גשם", "שלג", "ענן",
+                "קשת בענן", "פרח", "עץ", "דשא", "יער", "מדבר", "הר", "נהר", "גשר", "מכונית",
+                "אוטובוס", "משאית", "אמבולנס", "מכבי אש", "משטרה", "רופא", "אחות", "בית חולים", "תרופה", "פלסטר",
+                "שן", "מברשת שיניים", "סבון", "מגבת", "מקלחת", "מיטה", "כרית", "שמיכה", "חלום", "פיג'מה",
+                "גרביים", "נעליים", "חולצה", "מכנסיים", "מעיל", "צעיף", "כפפות", "שעון", "מפתח", "דלת",
+                "חלון", "מדרגות", "מעלית", "מטבח", "מקרר", "תנור", "צלחת", "כוס", "מזלג", "כפית"
+            ],
+            classic: [
+                "חופשה", "דרכון", "מזוודה", "שדה תעופה", "מלון", "מסעדה", "מלצר", "תפריט", "חשבון", "טיפ",
+                "קפה", "אספרסו", "מאפייה", "שוק", "סופרמרקט", "עגלה", "קופאית", "מבצע", "הנחה", "אשראי",
+                "כספומט", "בנק", "משכורת", "בוס", "ראיון עבודה", "משרד", "פגישה", "מצגת", "מקלדת", "עכבר",
+                "אוזניות", "מטען", "סוללה", "אינטרנט", "סיסמה", "הודעה", "תמונה", "מצלמה", "סלפי", "אלבום",
+                "חתונה", "טבעת", "שמלת כלה", "חליפה", "אולם אירועים", "תקליטן", "ריקוד", "מוזיקה", "גיטרה", "פסנתר",
+                "תופים", "הופעה", "במה", "קהל", "מחיאות כפיים", "קולנוע", "פופקורן", "שחקן", "במאי", "סדרה",
+                "חדשות", "עיתון", "מזג אוויר", "תחזית", "פקק תנועה", "רמזור", "כיכר", "חניה", "דוח", "רישיון נהיגה",
+                "דלק", "מוסך", "פנצ'ר", "הגה", "חגורת בטיחות", "תאונה", "ביטוח", "עורך דין", "שופט", "בית משפט",
+                "בחירות", "ממשלה", "ראש עיר", "הפגנה", "דגל", "המנון", "צבא", "מילואים", "מדים", "מפקד",
+                "טיול שנתי", "אוהל", "מדורה", "מרשמלו", "פנס", "מצפן", "מפה", "שק שינה", "יתוש", "קרם הגנה",
+                "חדר כושר", "משקולות", "הליכון", "יוגה", "מתיחות", "דיאטה", "קלוריות", "ויטמינים", "שפעת", "חום",
+                "מרשם", "בית מרקחת", "תור", "המתנה", "שעמום", "התרגשות", "הפתעה", "אכזבה", "געגוע", "זיכרון"
+            ],
+            challenging: [
+                "נוסטלגיה", "אופטימיות", "פסימיות", "אירוניה", "סרקזם", "דילמה", "קונפליקט", "פשרה", "אמפתיה", "כריזמה",
+                "מוטיבציה", "פרפקציוניזם", "דחיינות", "אינטואיציה", "השראה", "יצירתיות", "דמיון", "אשליה", "מציאות", "פילוסופיה",
+                "פסיכולוגיה", "תת מודע", "חלום צלול", "דה ז'ה וו", "טלפתיה", "אסטרולוגיה", "מזל", "גורל", "מקריות", "סטטיסטיקה",
+                "אלגוריתם", "בינה מלאכותית", "מציאות מדומה", "הצפנה", "סייבר", "סטארטאפ", "אקזיט", "משקיע", "מניה", "בורסה",
+                "אינפלציה", "משכנתא", "ריבית", "תקציב", "בירוקרטיה", "פרוטקציה", "שחיתות", "דמוקרטיה", "דיקטטורה", "מהפכה",
+                "אבולוציה", "גנטיקה", "כבידה", "ליקוי חמה", "שביל החלב", "חור שחור", "אטמוספירה", "התחממות גלובלית", "מיחזור", "קיימות",
+                "אדריכלות", "ארכיאולוגיה", "מיתולוגיה", "היסטוריה", "גיאוגרפיה", "אנתרופולוגיה", "סוציולוגיה", "כלכלה", "משפטים", "רפואה",
+                "פרופורציה", "סימטריה", "פרספקטיבה", "מינימליזם", "אבסטרקט", "רנסנס", "אופרה", "סימפוניה", "אקוסטיקה", "מטאפורה",
+                "קלישאה", "פרודיה", "סאטירה", "צנזורה", "חופש הביטוי", "זכויות יוצרים", "פלייאוף", "אולימפיאדה", "מרתון", "טריאתלון",
+                "אדרנלין", "אנדורפינים", "מטבוליזם", "אלרגיה", "חיסון", "אנטיביוטיקה", "כירורגיה", "אבחון", "סימפטום", "מגיפה",
+                "דיפלומטיה", "שגרירות", "אמנה", "סנקציות", "קואליציה", "אופוזיציה", "משאל עם", "חוקה", "ריבונות", "גבול"
+            ]
+        };
+
+        const TEAM_COLORS = [
+            { name: 'coral', bg: 'bg-coral', text: 'text-coral', light: 'bg-coral-light', hex: '#FF5A5F' },
+            { name: 'teal', bg: 'bg-teal', text: 'text-teal', light: 'bg-teal-light', hex: '#00A699' },
+            { name: 'amber', bg: 'bg-amber', text: 'text-amber-dark', light: 'bg-amber-light', hex: '#FFB400' },
+            { name: 'indigo', bg: 'bg-indigo-500', text: 'text-indigo-600', light: 'bg-indigo-50', hex: '#6366F1' }
+        ];
+
+        const CATEGORY_LABELS = {
+            family: 'משפחתי',
+            classic: 'קלאסי',
+            challenging: 'מאתגר',
+            mixed: 'מעורבב'
+        };
+
+        /**
+         * Game & Multiplayer State
+         */
+        const state = {
+            setupMode: 'single', // 'single' | 'multi' | 'join'
+            joinRole: 'team', // 'team' | 'spectator'
+            gameMode: 'single', // 'single' | 'multi'
+            isHost: true,
+            myTeamId: null, // In multi-device mode, identifies which team belongs to THIS device
+            roomCode: null,
+            unsubscribeRoom: null,
+            spectatorTimerInterval: null,
+            lastKnownTurnPhase: null,
+            lastKnownWordsCount: 0,
+            teams: [
+                { id: 1, name: 'קבוצה א׳', score: 0, colorIdx: 0 },
+                { id: 2, name: 'קבוצה ב׳', score: 0, colorIdx: 1 }
+            ],
+            settings: {
+                category: 'classic',
+                duration: 60,
+                targetScore: 30,
+                skipPenalty: true
+            },
+            deck: [],
+            currentTeamIndex: 0,
+            roundNumber: 1,
+            turn: {
+                timeLeft: 60,
+                roundEndTime: null,
+                timerInterval: null,
+                isLastWordMode: false,
+                isStealStationMode: false,
+                stationCardIndex: 0, // 0..4 for 5-card steal station
+                wordsLog: [], // { word, category, status: 'correct' | 'skip' | 'steal' | 'none', stolenByTeamId?: number }
+                currentWordObj: null
+            },
+            isMuted: false
+        };
+
+        /**
+         * Board Track & Steal Stations Helper
+         * Every 5th square (5, 10, 15, 20...) before the final target square is a Steal Station!
+         */
+        function isStealSquare(position, targetScore) {
+            const pos = Number(position) || 0;
+            const target = Number(targetScore) || 30;
+            if (pos <= 0 || pos >= target) return false;
+            return pos % 5 === 0;
+        }
+
+        /**
+         * Web Audio Synthesizer (Zero external audio dependencies)
+         */
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (state.isMuted) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'correct') {
+                    // Cheerful ascending two-tone chime
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'skip') {
+                    // Short soft low thud
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.16);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'tick') {
+                    // Crisp clock tick for final 10 seconds
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } else if (type === 'buzzer') {
+                    // Time's up double buzzer
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.setValueAtTime(130, now + 0.22);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+                    osc.start(now);
+                    osc.stop(now + 0.55);
+                } else if (type === 'victory') {
+                    // Celebratory arpeggio
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.11);
+                        g.gain.setValueAtTime(0.2, now + idx * 0.11);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.11 + 0.35);
+                        o.start(now + idx * 0.11);
+                        o.stop(now + idx * 0.11 + 0.35);
+                    });
+                }
+            } catch (e) {
+                console.warn('Audio playback skipped:', e);
+            }
+        }
+
+        function toggleMute() {
+            state.isMuted = !state.isMuted;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', state.isMuted);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', !state.isMuted);
+            showToast(state.isMuted ? 'הצלילים הושתקו 🔇' : 'הצלילים הופעלו 🔊');
+        }
+
+        /**
+         * Toast & Modal Utilities
+         */
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function toggleRulesModal(show) {
+            document.getElementById('modal-rules').classList.toggle('hidden', !show);
+        }
+
+        function confirmExitGame() {
+            const titleEl = document.getElementById('confirm-modal-title');
+            const descEl = document.getElementById('confirm-modal-desc');
+            if (!state.isHost) {
+                titleEl.textContent = 'להתנתק מהחדר?';
+                descEl.textContent = 'תוכלו להצטרף שוב בכל רגע עם קוד החדר.';
+            } else {
+                titleEl.textContent = 'לצאת מהמשחק הנוכחי?';
+                descEl.textContent = 'החדר ייסגר והתקדמות המשחק הנוכחי תאבד.';
+            }
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('modal-confirm').classList.add('hidden');
+        }
+
+        function executeExitRoom() {
+            if (!state.isHost) {
+                leaveRoomToSetup();
+            } else {
+                resetToSetup();
+            }
+        }
+
+        async function copyTextToClipboard(text) {
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch (e) {}
+            }
+            const tempInput = document.createElement('input');
+            tempInput.value = text;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {}
+            document.body.removeChild(tempInput);
+            return copied;
+        }
+
+        async function copyRoomCode() {
+            if (!state.roomCode) return;
+            const copied = await copyTextToClipboard(state.roomCode);
+            showToast(copied ? `קוד החדר ${state.roomCode} הועתק! 📋` : `קוד החדר: ${state.roomCode}`);
+        }
+
+        async function shareRoomLink() {
+            if (!state.roomCode) return;
+            const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(state.roomCode)}`;
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'צא מזה - הצטרפו לחדר המשחק!',
+                        text: `בואו לשחק צא מזה! קוד החדר: ${state.roomCode}`,
+                        url
+                    });
+                    return;
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                }
+            }
+            const copied = await copyTextToClipboard(url);
+            showToast(copied ? `קישור ההזמנה לחדר ${state.roomCode} הועתק! 🔗` : url);
+        }
+
+        function updateRoomHeaderUI() {
+            const pill = document.getElementById('room-code-pill');
+            const codeSpan = document.getElementById('header-room-code');
+            const preturnCode = document.getElementById('preturn-room-code');
+            const preturnBanner = document.getElementById('preturn-room-banner');
+            const lobbyCode = document.getElementById('lobby-room-code');
+
+            if (state.roomCode) {
+                pill.classList.remove('hidden');
+                pill.classList.add('flex');
+                codeSpan.textContent = state.roomCode;
+                if (preturnCode) preturnCode.textContent = state.roomCode;
+                if (lobbyCode) lobbyCode.textContent = state.roomCode;
+                if (preturnBanner) preturnBanner.classList.remove('hidden');
+            } else {
+                pill.classList.add('hidden');
+                pill.classList.remove('flex');
+                if (preturnBanner) preturnBanner.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Screen Navigation
+         */
+        function showScreen(screenId) {
+            const screens = ['screen-setup', 'screen-lobby', 'screen-preturn', 'screen-turn', 'screen-review', 'screen-victory', 'screen-spectator'];
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id === screenId) {
+                    el.classList.remove('hidden');
+                    if (id === 'screen-turn') el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+
+            // Show home button on all screens except setup
+            document.getElementById('btn-home').classList.toggle('hidden', screenId === 'screen-setup');
+        }
+
+        /**
+         * Setup Tabs & Role Selection
+         */
+        function switchSetupTab(tab) {
+            state.setupMode = tab;
+            const tabs = ['single', 'multi', 'join'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const active = t === tab;
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('text-ink', active);
+                btn.classList.toggle('shadow-sm', active);
+                btn.classList.toggle('text-slate-600', !active);
+            });
+
+            document.getElementById('panel-join').classList.toggle('hidden', tab !== 'join');
+            document.getElementById('panel-host-setup').classList.toggle('hidden', tab === 'join');
+
+            if (tab !== 'join') {
+                document.getElementById('single-teams-card').classList.toggle('hidden', tab !== 'single');
+                document.getElementById('multi-host-card').classList.toggle('hidden', tab !== 'multi');
+                document.getElementById('btn-start-host-text').textContent =
+                    tab === 'single' ? 'התחל משחק (מכשיר בודד)!' : 'פתח חדר ולובי קבוצות! 🚀';
+            }
+        }
+
+        function selectJoinRole(role) {
+            state.joinRole = role;
+            const teamBtn = document.getElementById('join-role-team');
+            const specBtn = document.getElementById('join-role-spectator');
+            const nameWrapper = document.getElementById('join-team-name-wrapper');
+
+            if (role === 'team') {
+                teamBtn.className = 'p-3 rounded-2xl border-2 border-teal bg-teal-light/40 text-right transition';
+                teamBtn.querySelector('div:first-child').className = 'font-display font-bold text-sm sm:text-base text-teal-dark';
+                specBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 hover:border-teal text-right transition';
+                specBtn.querySelector('div:first-child').className = 'font-display font-bold text-sm sm:text-base text-ink';
+                nameWrapper.classList.remove('hidden');
+            } else {
+                specBtn.className = 'p-3 rounded-2xl border-2 border-teal bg-teal-light/40 text-right transition';
+                specBtn.querySelector('div:first-child').className = 'font-display font-bold text-sm sm:text-base text-teal-dark';
+                teamBtn.className = 'p-3 rounded-2xl border-2 border-slate-200 hover:border-teal text-right transition';
+                teamBtn.querySelector('div:first-child').className = 'font-display font-bold text-sm sm:text-base text-ink';
+                nameWrapper.classList.add('hidden');
+            }
+        }
+
+        function handleHostStartClick() {
+            if (state.setupMode === 'multi') {
+                createMultiDeviceLobby();
+            } else {
+                startGame();
+            }
+        }
+
+        /**
+         * Serverless WebRTC Realtime Sync Helpers (Single-Device, Multi-Device & Spectator)
+         */
+        function tryClaimHostPeerCode(code, timeoutMs = 8000) {
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const peer = new window.Peer(PEER_PREFIX + code, PEER_CONFIG);
+                const timer = setTimeout(() => {
+                    if (settled) return;
+                    settled = true;
+                    try { peer.destroy(); } catch (e) {}
+                    reject(new Error('TIMEOUT'));
+                }, timeoutMs);
+
+                peer.on('open', () => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    resolve(peer);
+                });
+
+                peer.on('error', (err) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    try { peer.destroy(); } catch (e) {}
+                    reject(err || new Error('PEER_ERROR'));
+                });
+            });
+        }
+
+        function attachGuestConnection(conn) {
+            const registerOpen = () => {
+                p2p.connections.set(conn.peer, conn);
+            };
+            if (conn.open) {
+                registerOpen();
+            } else {
+                conn.on('open', registerOpen);
+            }
+
+            conn.on('data', (msg) => {
+                handleHostIncomingMessage(conn, msg);
+            });
+
+            conn.on('close', () => {
+                p2p.connections.delete(conn.peer);
+            });
+
+            conn.on('error', () => {
+                p2p.connections.delete(conn.peer);
+            });
+        }
+
+        function handleHostIncomingMessage(conn, msg) {
+            if (!msg || typeof msg !== 'object') return;
+
+            if (msg.type === 'ping') {
+                if (conn.open) {
+                    try { conn.send({ type: 'pong' }); } catch (e) {}
+                }
+                return;
+            }
+
+            if (msg.type === 'join') {
+                if (!p2p.hostRoomData) {
+                    if (conn.open) conn.send({ type: 'join_ack', ok: false, error: 'החדר עדיין לא מוכן' });
+                    return;
+                }
+
+                const roomData = p2p.hostRoomData;
+                const roomTeams = Array.isArray(roomData.teams) ? roomData.teams.map(t => ({ ...t })) : [];
+                let assignedTeamId = null;
+                let resolvedRole = msg.joinAsTeam ? 'team' : 'spectator';
+                let toastMsg = '';
+
+                if (msg.joinAsTeam) {
+                    if (roomData.gameMode === 'single') {
+                        resolvedRole = 'spectator';
+                        toastMsg = 'חדר זה מוגדר כמשחק במכשיר בודד - מצטרף כצופה חי 👀';
+                    } else {
+                        const existingIdx = roomTeams.findIndex(t => t.id === msg.clientId);
+                        if (existingIdx !== -1) {
+                            roomTeams[existingIdx].name = msg.teamName;
+                            assignedTeamId = msg.clientId;
+                        } else if (roomData.phase !== 'lobby') {
+                            resolvedRole = 'spectator';
+                            toastMsg = 'המשחק בחדר כבר התחיל! מצטרף כצופה חי 👀';
+                        } else if (roomTeams.length >= 4) {
+                            resolvedRole = 'spectator';
+                            toastMsg = 'החדר מלא (מקסימום 4 קבוצות) - מצטרף כצופה חי 👀';
+                        } else {
+                            roomTeams.push({
+                                id: msg.clientId,
+                                name: msg.teamName,
+                                score: 0,
+                                colorIdx: roomTeams.length,
+                                ownerUid: msg.clientId
+                            });
+                            assignedTeamId = msg.clientId;
+                        }
+                    }
+                }
+
+                p2p.hostRoomData = {
+                    ...roomData,
+                    teams: roomTeams,
+                    updatedAt: Date.now()
+                };
+
+                if (conn.open) {
+                    conn.send({
+                        type: 'join_ack',
+                        ok: true,
+                        assignedTeamId,
+                        resolvedRole,
+                        toastMsg,
+                        data: p2p.hostRoomData
+                    });
+                }
+
+                broadcastRoomStateToGuests(p2p.hostRoomData, conn.peer);
+                handleRoomSnapshotUpdate(p2p.hostRoomData);
+                return;
+            }
+
+            if (msg.type === 'state_update' && msg.payload && p2p.hostRoomData) {
+                p2p.hostRoomData = {
+                    ...p2p.hostRoomData,
+                    ...msg.payload,
+                    hostId: p2p.hostRoomData.hostId || currentUser.uid,
+                    updatedAt: Date.now()
+                };
+                broadcastRoomStateToGuests(p2p.hostRoomData);
+                handleRoomSnapshotUpdate(p2p.hostRoomData);
+            }
+        }
+
+        async function openHostPeerRoom(timeoutMs = 8000) {
+            if (!isP2PAvailable()) {
+                throw new Error('P2P_UNAVAILABLE');
+            }
+            closeP2PRoom(false);
+
+            let lastErr = null;
+            for (let attempt = 0; attempt < 8; attempt++) {
+                const code = String(Math.floor(1000 + Math.random() * 9000));
+                try {
+                    const peer = await tryClaimHostPeerCode(code, timeoutMs);
+                    p2p.peer = peer;
+                    p2p.isHostPeer = true;
+                    p2p.connections.clear();
+
+                    peer.on('connection', attachGuestConnection);
+                    peer.on('disconnected', () => {
+                        if (!p2p.intentionallyClosing && peer && !peer.destroyed) {
+                            try { peer.reconnect(); } catch (e) {}
+                        }
+                    });
+                    peer.on('error', (err) => {
+                        console.warn('Host peer warning:', err);
+                    });
+                    return code;
+                } catch (err) {
+                    lastErr = err;
+                    if (err && err.type === 'unavailable-id') {
+                        continue;
+                    }
+                    break;
+                }
+            }
+            throw lastErr || new Error('HOST_OPEN_FAILED');
+        }
+
+        /**
+         * Determines whether THIS device is allowed to control the currently active turn.
+         */
+        function isMyTurnToControl() {
+            if (state.gameMode === 'single') {
+                return state.isHost;
+            }
+            const activeTeam = state.teams[state.currentTeamIndex];
+            if (!activeTeam) return false;
+            if (state.myTeamId && activeTeam.id === state.myTeamId) return true;
+            // Fallback: if host added a local team without a remote device, host controls it
+            if (state.isHost && activeTeam.isLocalFallback) return true;
+            return false;
+        }
+
+        async function syncRoomState(phase, extraData = {}) {
+            if (!state.roomCode) return;
+            try {
+                // Strip any secret currentWordObj! Only revealed words in wordsLog are synced.
+                const sanitizedWordsLog = state.turn.wordsLog.map(item => ({
+                    word: item.word,
+                    category: item.category,
+                    status: item.status,
+                    ...(item.stolenByTeamId ? { stolenByTeamId: item.stolenByTeamId } : {})
+                }));
+
+                const payload = {
+                    roomCode: state.roomCode,
+                    gameMode: state.gameMode,
+                    phase: phase, // 'lobby' | 'preturn' | 'turn' | 'lastword' | 'stealstation' | 'review' | 'victory'
+                    teams: state.teams,
+                    settings: state.settings,
+                    currentTeamIndex: state.currentTeamIndex,
+                    roundNumber: state.roundNumber,
+                    roundEndTime: state.turn.roundEndTime || null,
+                    isStealStationMode: Boolean(state.turn.isStealStationMode),
+                    stationCardIndex: state.turn.stationCardIndex || 0,
+                    wordsLog: sanitizedWordsLog,
+                    winnerId: extraData.winnerId || null,
+                    updatedAt: Date.now()
+                };
+
+                if (extraData.hostId) {
+                    payload.hostId = extraData.hostId;
+                } else if (p2p.hostRoomData && p2p.hostRoomData.hostId) {
+                    payload.hostId = p2p.hostRoomData.hostId;
+                }
+
+                if (p2p.isHostPeer) {
+                    p2p.hostRoomData = { ...(p2p.hostRoomData || {}), ...payload };
+                    broadcastRoomStateToGuests(p2p.hostRoomData);
+                    handleRoomSnapshotUpdate(p2p.hostRoomData);
+                } else if (p2p.hostConn && p2p.hostConn.open) {
+                    p2p.hostConn.send({
+                        type: 'state_update',
+                        clientId: currentUser.uid,
+                        payload
+                    });
+                }
+            } catch (err) {
+                console.error('Error syncing room state:', err);
+            }
+        }
+
+        /**
+         * Multi-Device Lobby Creation (Host)
+         */
+        async function createMultiDeviceLobby() {
+            if (!isP2PAvailable()) {
+                showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
+                return;
+            }
+            initAudio();
+            const startBtn = document.getElementById('btn-start-host');
+            const originalHtml = startBtn.innerHTML;
+            startBtn.disabled = true;
+            startBtn.innerHTML = `<span>יוצר חדר קבוצות...</span>`;
+
+            try {
+                const hostTeamName = document.getElementById('host-multi-team-name').value.trim() || 'קבוצה א׳';
+                const hostTeamId = currentUser.uid;
+                const code = await openHostPeerRoom(10000);
+
+                state.gameMode = 'multi';
+                state.isHost = true;
+                state.myTeamId = hostTeamId;
+                state.currentTeamIndex = 0;
+                state.roundNumber = 1;
+                state.turn.wordsLog = [];
+                state.turn.roundEndTime = null;
+                state.lastKnownTurnPhase = null;
+                state.lastKnownWordsCount = 0;
+
+                state.teams = [{
+                    id: hostTeamId,
+                    name: hostTeamName,
+                    score: 0,
+                    colorIdx: 0,
+                    ownerUid: currentUser.uid
+                }];
+
+                state.roomCode = code;
+                updateRoomHeaderUI();
+                buildDeck();
+
+                await syncRoomState('lobby', { hostId: currentUser.uid });
+                showToast(`חדר ${state.roomCode} נפתח! שתפו את הקוד או הקישור 🎉`);
+            } catch (err) {
+                console.error('Error creating lobby:', err);
+                showToast('שגיאה ביצירת החדר – בדקו חיבור לאינטרנט ונסו שוב');
+            } finally {
+                startBtn.disabled = false;
+                startBtn.innerHTML = originalHtml;
+            }
+        }
+
+        function addLocalTeamInLobby() {
+            if (!state.isHost || state.teams.length >= 4) return;
+            const defaultNames = ['קבוצה א׳', 'קבוצה ב׳', 'קבוצה ג׳', 'קבוצה ד׳'];
+            const idx = state.teams.length;
+            state.teams.push({
+                id: `local_${Date.now()}`,
+                name: defaultNames[idx] || `קבוצה ${idx + 1}`,
+                score: 0,
+                colorIdx: idx,
+                isLocalFallback: true
+            });
+            syncRoomState('lobby');
+        }
+
+        async function startMultiDeviceMatch() {
+            if (!state.isHost || state.teams.length < 2) return;
+            initAudio();
+            state.currentTeamIndex = 0;
+            state.roundNumber = 1;
+            buildDeck();
+            await preparePreTurn();
+        }
+
+        /**
+         * Join Existing Room (As Playing Team OR Spectator) via PeerJS WebRTC
+         */
+        async function joinExistingRoom() {
+            const codeInput = document.getElementById('join-code-input');
+            const code = codeInput.value.trim();
+            const joinAsTeam = state.joinRole === 'team';
+            const teamNameInput = document.getElementById('join-team-name-input');
+            const teamName = teamNameInput.value.trim();
+
+            if (!/^\d{4}$/.test(code)) {
+                showToast('יש להזין קוד חדר בן 4 ספרות 🔢');
+                codeInput.focus();
+                return;
+            }
+
+            if (joinAsTeam && !teamName) {
+                showToast('יש להזין את שם הקבוצה / המכשיר שלך ✍️');
+                teamNameInput.focus();
+                return;
+            }
+
+            if (!isP2PAvailable()) {
+                showToast('שירות החיבור אינו זמין כרגע – בדקו חיבור לאינטרנט');
+                return;
+            }
+
+            const btn = document.getElementById('btn-join-room');
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'מתחבר...';
+
+            try {
+                closeP2PRoom(false);
+
+                const ack = await new Promise((resolve, reject) => {
+                    let settled = false;
+                    let conn = null;
+                    const peer = new window.Peer(PEER_CONFIG);
+
+                    const fail = (err) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timeout);
+                        try { if (conn) conn.close(); } catch (e) {}
+                        try { peer.destroy(); } catch (e) {}
+                        reject(err);
+                    };
+
+                    const timeout = setTimeout(() => {
+                        fail(new Error('ROOM_TIMEOUT'));
+                    }, 10000);
+
+                    peer.on('open', () => {
+                        conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+
+                        conn.on('open', () => {
+                            conn.send({
+                                type: 'join',
+                                clientId: currentUser.uid,
+                                joinAsTeam,
+                                teamName
+                            });
+                        });
+
+                        conn.on('data', (msg) => {
+                            if (!msg || typeof msg !== 'object') return;
+                            if (!settled && msg.type === 'join_ack') {
+                                settled = true;
+                                clearTimeout(timeout);
+                                if (!msg.ok) {
+                                    try { conn.close(); } catch (e) {}
+                                    try { peer.destroy(); } catch (e) {}
+                                    reject(new Error(msg.error || 'JOIN_REJECTED'));
+                                    return;
+                                }
+                                p2p.peer = peer;
+                                p2p.isHostPeer = false;
+                                p2p.hostConn = conn;
+                                resolve(msg);
+                                return;
+                            }
+                            if (msg.type === 'state' && msg.data) {
+                                handleRoomSnapshotUpdate(msg.data);
+                            } else if (msg.type === 'room_closed') {
+                                showToast('המארח סגר את החדר');
+                                leaveRoomToSetup();
+                            }
+                        });
+
+                        conn.on('close', () => {
+                            if (!settled) {
+                                fail(new Error('CONN_CLOSED'));
+                            } else if (!p2p.intentionallyClosing && state.roomCode) {
+                                showToast('אבד החיבור לחדר המשחק');
+                                leaveRoomToSetup();
+                            }
+                        });
+
+                        conn.on('error', (err) => {
+                            if (!settled) fail(err || new Error('CONN_ERROR'));
+                        });
+                    });
+
+                    peer.on('error', (err) => {
+                        if (!settled) {
+                            fail(err || new Error('PEER_ERROR'));
+                        }
+                    });
+                });
+
+                if (ack.toastMsg) {
+                    showToast(ack.toastMsg);
+                }
+
+                initAudio();
+                state.joinRole = ack.resolvedRole || state.joinRole;
+                state.myTeamId = ack.assignedTeamId || null;
+                state.isHost = (ack.data.hostId === currentUser.uid);
+                state.gameMode = ack.data.gameMode || 'single';
+                state.roomCode = code;
+                state.lastKnownTurnPhase = null;
+                state.lastKnownWordsCount = 0;
+                updateRoomHeaderUI();
+
+                p2p.keepaliveInterval = setInterval(() => {
+                    if (p2p.hostConn && p2p.hostConn.open) {
+                        try { p2p.hostConn.send({ type: 'ping' }); } catch (e) {}
+                    }
+                }, 15000);
+
+                handleRoomSnapshotUpdate(ack.data);
+                if (!ack.toastMsg) {
+                    showToast(state.myTeamId ? `הצטרפת לחדר ${code} עם "${teamName}"! 🎮` : `הצטרפת לצפייה בחדר ${code}! 👀`);
+                }
+            } catch (err) {
+                console.error('Join room error:', err);
+                if (err && (err.type === 'peer-unavailable' || err.message === 'ROOM_TIMEOUT')) {
+                    showToast(`חדר מספר ${code} לא נמצא. בדקו שהקוד נכון ושהמארח פתוח ❌`);
+                } else {
+                    showToast('שגיאה בהצטרפות לחדר, נסו שוב');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            }
+        }
+
+        function handleRoomSnapshotUpdate(data) {
+            state.teams = data.teams || [];
+            state.settings = data.settings || state.settings;
+            state.gameMode = data.gameMode || state.gameMode;
+            state.currentTeamIndex = data.currentTeamIndex || 0;
+            state.roundNumber = data.roundNumber || 1;
+
+            const phase = data.phase || 'preturn';
+            const activeTeam = state.teams[state.currentTeamIndex] || state.teams[0];
+            const color = activeTeam ? TEAM_COLORS[activeTeam.colorIdx % TEAM_COLORS.length] : TEAM_COLORS[0];
+            const iControlThisTurn = isMyTurnToControl();
+
+            if (phase !== 'victory') {
+                stopConfetti();
+            }
+
+            // 1. LOBBY PHASE (Multi-device waiting room)
+            if (phase === 'lobby') {
+                clearInterval(state.spectatorTimerInterval);
+                renderLobbyScreen();
+                showScreen('screen-lobby');
+                state.lastKnownTurnPhase = phase;
+                return;
+            }
+
+            // 2. VICTORY PHASE
+            if (phase === 'victory') {
+                clearInterval(state.spectatorTimerInterval);
+                clearInterval(state.turn.timerInterval);
+                if (state.lastKnownTurnPhase === 'victory') return;
+                const winner = state.teams.find(t => t.id === data.winnerId) || [...state.teams].sort((a, b) => b.score - a.score)[0];
+                document.getElementById('victory-host-actions').classList.toggle('hidden', !state.isHost);
+                document.getElementById('victory-spectator-actions').classList.toggle('hidden', state.isHost);
+                if (winner) {
+                    showVictoryScreen(winner);
+                }
+                state.lastKnownTurnPhase = phase;
+                return;
+            }
+
+            // 3. IF THIS DEVICE CONTROLS THE ACTIVE TURN -> Show Interactive Play Screens!
+            if (iControlThisTurn) {
+                // Ensure deck exists on this device if it's a remote team's turn
+                if (state.deck.length === 0) {
+                    buildDeck();
+                }
+
+                if (phase === 'preturn') {
+                    // Only render preturn if we aren't already mid-turn locally
+                    state.turn.wordsLog = [];
+                    state.turn.roundEndTime = null;
+                    renderPreTurnUI();
+                    showScreen('screen-preturn');
+                }
+                // Note: 'turn', 'lastword', and 'review' are driven locally on the controlling device
+                // and synced over WebRTC; we avoid overwriting local active word state here.
+                state.lastKnownTurnPhase = phase;
+                return;
+            }
+
+            // 4. OTHERWISE -> Show Live Synced Spectator / Waiting Team View!
+            state.turn.wordsLog = data.wordsLog || [];
+            state.turn.roundEndTime = data.roundEndTime || null;
+
+            showScreen('screen-spectator');
+
+            // Update badge to show whether user is a waiting team or pure spectator
+            const roleBadge = document.getElementById('spec-role-badge');
+            if (state.myTeamId) {
+                const myTeam = state.teams.find(t => t.id === state.myTeamId);
+                roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber animate-pulse"></span><span>הקבוצה שלך: ${escapeHtml(myTeam ? myTeam.name : '')}</span>`;
+                roleBadge.className = 'px-2.5 py-1 rounded-xl bg-amber-light text-amber-dark font-display font-bold text-xs flex items-center gap-1.5';
+            } else {
+                roleBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-teal animate-ping"></span><span>צפייה חיה</span>`;
+                roleBadge.className = 'px-2.5 py-1 rounded-xl bg-teal-light text-teal-dark font-display font-bold text-xs flex items-center gap-1.5';
+            }
+
+            document.getElementById('spec-round-number').textContent = state.roundNumber;
+            document.getElementById('spec-target-score').textContent = state.settings.targetScore;
+            renderSpectatorScoreboard();
+
+            const elPreturn = document.getElementById('spec-state-preturn');
+            const elTurn = document.getElementById('spec-state-turn');
+            const elReview = document.getElementById('spec-state-review');
+
+            if (phase === 'preturn') {
+                clearInterval(state.spectatorTimerInterval);
+                state.lastKnownWordsCount = 0;
+
+                elPreturn.classList.remove('hidden');
+                elTurn.classList.add('hidden');
+                elReview.classList.add('hidden');
+
+                if (activeTeam) {
+                    const nameEl = document.getElementById('spec-next-team-name');
+                    nameEl.textContent = activeTeam.name;
+                    nameEl.className = `font-display font-black text-3xl sm:text-4xl ${color.text}`;
+                    const onStealSq = isStealSquare(activeTeam.score, state.settings.targetScore);
+                    document.getElementById('spec-preturn-steal-badge').classList.toggle('hidden', !onStealSq);
+                }
+            } else if (phase === 'turn' || phase === 'lastword' || phase === 'stealstation') {
+                elPreturn.classList.add('hidden');
+                elTurn.classList.remove('hidden');
+                elReview.classList.add('hidden');
+
+                if (activeTeam) {
+                    document.getElementById('spec-turn-team-name').textContent = activeTeam.name;
+                    document.getElementById('spec-turn-team-badge').className = `w-3 h-3 rounded-full ${color.bg}`;
+                }
+
+                // Play subtle sound cues on other devices when new words appear or buzzer sounds
+                if (state.turn.wordsLog.length > state.lastKnownWordsCount) {
+                    const newest = state.turn.wordsLog[state.turn.wordsLog.length - 1];
+                    if (newest.status === 'correct' || newest.status === 'steal') playSound('correct');
+                    else if (newest.status === 'skip') playSound('skip');
+                }
+                state.lastKnownWordsCount = state.turn.wordsLog.length;
+
+                const specTimerBox = document.getElementById('spec-timer-box');
+                const specStationBox = document.getElementById('spec-station-box');
+                const specBarWrap = document.getElementById('spec-timer-bar-wrapper');
+                const specBanner = document.getElementById('spec-last-word-banner');
+
+                if (phase === 'stealstation') {
+                    clearInterval(state.spectatorTimerInterval);
+                    specTimerBox.classList.add('hidden');
+                    specBarWrap.classList.add('hidden');
+                    specStationBox.classList.remove('hidden');
+                    specStationBox.classList.add('flex');
+                    const cardNum = Math.min(5, (data.stationCardIndex || 0) + 1);
+                    document.getElementById('spec-station-progress').textContent = `${cardNum} / 5`;
+
+                    document.getElementById('spec-secret-word-box').classList.add('hidden');
+                    specBanner.textContent = `⭐ תחנת גניבה! כרטיסייה ${cardNum} מתוך 5 - כולם יכולים לנחש!`;
+                    specBanner.classList.remove('hidden', 'animate-bounce');
+                } else if (phase === 'lastword') {
+                    if (state.lastKnownTurnPhase === 'turn') playSound('buzzer');
+                    clearInterval(state.spectatorTimerInterval);
+                    specTimerBox.classList.remove('hidden');
+                    specBarWrap.classList.remove('hidden');
+                    specStationBox.classList.add('hidden');
+                    specStationBox.classList.remove('flex');
+                    updateSpectatorTimerDisplay(0);
+
+                    document.getElementById('spec-secret-word-box').classList.add('hidden');
+                    specBanner.textContent = '⏰ נגמר הזמן! מילה אחרונה - כולם יכולים לנחש!';
+                    specBanner.classList.remove('hidden');
+                    specBanner.classList.add('animate-bounce');
+                } else {
+                    specTimerBox.classList.remove('hidden');
+                    specBarWrap.classList.remove('hidden');
+                    specStationBox.classList.add('hidden');
+                    specStationBox.classList.remove('flex');
+                    document.getElementById('spec-secret-word-box').classList.remove('hidden');
+                    specBanner.classList.add('hidden');
+                    startSpectatorCountdown();
+                }
+
+                renderSpectatorLiveFeed();
+            } else if (phase === 'review') {
+                clearInterval(state.spectatorTimerInterval);
+                elPreturn.classList.add('hidden');
+                elTurn.classList.add('hidden');
+                elReview.classList.remove('hidden');
+
+                if (activeTeam) {
+                    document.getElementById('spec-review-team-name').textContent = activeTeam.name;
+                }
+                renderSpectatorReviewList();
+            }
+
+            state.lastKnownTurnPhase = phase;
+        }
+
+        function renderLobbyScreen() {
+            document.getElementById('lobby-room-code').textContent = state.roomCode || '0000';
+            document.getElementById('lobby-teams-count').textContent = state.teams.length;
+
+            const list = document.getElementById('lobby-teams-list');
+            list.innerHTML = '';
+
+            state.teams.forEach((team, idx) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const isMe = state.myTeamId && team.id === state.myTeamId;
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between p-3.5 rounded-2xl border ${isMe ? 'bg-teal-light/30 border-teal' : 'bg-cream border-slate-200/80'}`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl ${color.bg} text-white font-display font-black flex items-center justify-center shadow-sm">
+                            ${idx + 1}
+                        </div>
+                        <div>
+                            <div class="font-display font-bold text-base text-ink flex items-center gap-2">
+                                <span>${escapeHtml(team.name)}</span>
+                                ${isMe ? '<span class="text-[11px] bg-teal text-white px-2 py-0.5 rounded-full">המכשיר שלך</span>' : ''}
+                            </div>
+                            <div class="text-xs text-slate-400">${team.isLocalFallback ? 'קבוצה מקומית במכשיר המארח' : 'מחובר מהמכשיר של הקבוצה'}</div>
+                        </div>
+                    </div>
+                    <span class="w-2.5 h-2.5 rounded-full bg-teal"></span>
+                `;
+                list.appendChild(row);
+            });
+
+            const hostControls = document.getElementById('lobby-host-controls');
+            const guestControls = document.getElementById('lobby-guest-controls');
+            const addLocalBtn = document.getElementById('btn-lobby-add-local');
+            const waitingHint = document.getElementById('lobby-waiting-hint');
+
+            if (state.isHost) {
+                hostControls.classList.remove('hidden');
+                guestControls.classList.add('hidden');
+                addLocalBtn.classList.toggle('hidden', state.teams.length >= 4);
+
+                const startBtn = document.getElementById('btn-lobby-start');
+                const ready = state.teams.length >= 2;
+                startBtn.disabled = !ready;
+                if (ready) {
+                    startBtn.className = 'w-full py-4 rounded-3xl bg-coral hover:bg-coral-dark text-white font-display font-black text-xl shadow-lg shadow-coral/30 btn-3d flex items-center justify-center gap-2';
+                    startBtn.innerHTML = `<span>התחל משחק עם ${state.teams.length} קבוצות! 🚀</span>`;
+                    waitingHint.textContent = 'כל הקבוצות מוכנות! לחצו להתחלת המשחק.';
+                } else {
+                    startBtn.className = 'w-full py-4 rounded-3xl bg-slate-300 text-slate-500 font-display font-black text-xl transition flex items-center justify-center gap-2 cursor-not-allowed';
+                    startBtn.innerHTML = `<span>ממתין לקבוצה נוספת (${state.teams.length}/2)</span>`;
+                    waitingHint.textContent = 'ממתינים שלפחות 2 קבוצות יתחברו לחדר...';
+                }
+            } else {
+                hostControls.classList.add('hidden');
+                guestControls.classList.remove('hidden');
+                addLocalBtn.classList.add('hidden');
+                waitingHint.textContent = '';
+            }
+        }
+
+        function startSpectatorCountdown() {
+            clearInterval(state.spectatorTimerInterval);
+            const tick = () => {
+                if (!state.turn.roundEndTime) return;
+                const remainingMs = state.turn.roundEndTime - Date.now();
+                const remainingSec = Math.max(0, Math.ceil(remainingMs / 1000));
+                updateSpectatorTimerDisplay(remainingSec);
+            };
+            tick();
+            state.spectatorTimerInterval = setInterval(tick, 250);
+        }
+
+        function updateSpectatorTimerDisplay(seconds) {
+            const total = state.settings.duration || 60;
+            const pct = Math.max(0, Math.min(100, (seconds / total) * 100));
+
+            const display = document.getElementById('spec-timer-display');
+            const box = document.getElementById('spec-timer-box');
+            const bar = document.getElementById('spec-timer-progress');
+
+            display.textContent = seconds;
+            bar.style.width = `${pct}%`;
+
+            if (seconds <= 10) {
+                box.className = 'flex items-center gap-1.5 bg-coral text-white px-4 py-1.5 rounded-2xl animate-pulse-fast';
+                bar.className = 'h-full bg-coral transition-all duration-200 ease-linear rounded-full';
+            } else {
+                box.className = 'flex items-center gap-1.5 bg-teal-light text-teal-dark px-4 py-1.5 rounded-2xl transition-colors';
+                bar.className = 'h-full bg-teal transition-all duration-200 ease-linear rounded-full';
+            }
+        }
+
+        function renderSpectatorScoreboard() {
+            const container = document.getElementById('spec-scoreboard');
+            container.innerHTML = '';
+            const target = state.settings.targetScore;
+
+            state.teams.forEach((team, idx) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const isCurrent = idx === state.currentTeamIndex;
+                const pct = Math.max(0, Math.min(100, (team.score / target) * 100));
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border ${isCurrent ? 'bg-cream border-slate-300 shadow-sm' : 'bg-slate-50/70 border-slate-100'}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-1 mb-1.5">
+                        <div class="flex items-center gap-1.5 truncate">
+                            <span class="w-2.5 h-2.5 rounded-full ${color.bg} shrink-0"></span>
+                            <span class="font-bold text-sm text-ink truncate">${escapeHtml(team.name)}</span>
+                        </div>
+                        <span class="font-display font-black text-base ${color.text} shrink-0">${team.score}</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-200/70 rounded-full overflow-hidden">
+                        <div class="h-full ${color.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderSpectatorLiveFeed() {
+            const feed = document.getElementById('spec-live-words-feed');
+            const netEl = document.getElementById('spec-turn-net-score');
+
+            const net = calculateTurnNetScore();
+            netEl.textContent = net > 0 ? `+${net}` : net;
+            netEl.className = `font-display font-black text-lg ${net > 0 ? 'text-teal' : net < 0 ? 'text-coral' : 'text-ink'}`;
+
+            if (!state.turn.wordsLog.length) {
+                feed.innerHTML = `<div class="text-center text-slate-400 py-6 text-sm">עדיין לא נחשפו מילים בסיבוב זה...</div>`;
+                return;
+            }
+
+            feed.innerHTML = '';
+            // Display newest revealed word at the top
+            [...state.turn.wordsLog].reverse().forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between p-3 rounded-2xl border ${idx === 0 ? 'animate-pop-in bg-cream border-slate-200 shadow-sm' : 'bg-slate-50/70 border-slate-100'}`;
+
+                let badge = '';
+                if (item.status === 'correct') {
+                    badge = `<span class="px-3 py-1 rounded-xl bg-teal text-white font-display font-bold text-xs">✓ הצלחה (+1)</span>`;
+                } else if (item.status === 'skip') {
+                    const pen = state.settings.skipPenalty ? '✕ דילוג (-1)' : '✕ דילוג (0)';
+                    badge = `<span class="px-3 py-1 rounded-xl bg-coral text-white font-display font-bold text-xs">${pen}</span>`;
+                } else if (item.status === 'steal') {
+                    const thief = state.teams.find(t => t.id === item.stolenByTeamId);
+                    badge = `<span class="px-3 py-1 rounded-xl bg-amber text-ink font-display font-bold text-xs">⚡ גניבה: ${escapeHtml(thief ? thief.name : '')}</span>`;
+                } else {
+                    badge = `<span class="px-3 py-1 rounded-xl bg-slate-300 text-slate-700 font-display font-bold text-xs">ללא ניקוד</span>`;
+                }
+
+                row.innerHTML = `
+                    <div class="font-display font-bold text-lg text-ink">${escapeHtml(item.word)}</div>
+                    ${badge}
+                `;
+                feed.appendChild(row);
+            });
+        }
+
+        function renderSpectatorReviewList() {
+            const list = document.getElementById('spec-review-words-list');
+            const netEl = document.getElementById('spec-review-net-score');
+
+            const net = calculateTurnNetScore();
+            netEl.textContent = net > 0 ? `+${net}` : net;
+            netEl.className = `font-display font-black text-2xl ${net > 0 ? 'text-teal' : net < 0 ? 'text-coral' : 'text-ink'}`;
+
+            if (!state.turn.wordsLog.length) {
+                list.innerHTML = `<div class="text-center text-slate-400 py-6 text-sm">לא שוחקו מילים בסיבוב זה</div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            state.turn.wordsLog.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between p-3 rounded-2xl bg-cream border border-slate-200/70';
+
+                let badgeHtml = '';
+                if (item.status === 'correct') {
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-teal text-white font-display font-bold text-xs">✓ הצליחו (+1)</span>`;
+                } else if (item.status === 'skip') {
+                    const penText = state.settings.skipPenalty ? '✕ דילוג (-1)' : '✕ דילוג (0)';
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-coral text-white font-display font-bold text-xs">${penText}</span>`;
+                } else if (item.status === 'steal') {
+                    const thief = state.teams.find(t => t.id === item.stolenByTeamId);
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-amber text-ink font-display font-bold text-xs">⚡ גניבה: ${escapeHtml(thief ? thief.name : '')}</span>`;
+                } else {
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-slate-300 text-slate-700 font-display font-bold text-xs">ללא ניקוד (0)</span>`;
+                }
+
+                row.innerHTML = `
+                    <div class="font-bold text-ink text-base">${escapeHtml(item.word)}</div>
+                    ${badgeHtml}
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function ensureDefaultLocalTeams() {
+            if (!Array.isArray(state.teams) || state.teams.length < 2) {
+                state.teams = [
+                    { id: 1, name: 'קבוצה א׳', score: 0, colorIdx: 0 },
+                    { id: 2, name: 'קבוצה ב׳', score: 0, colorIdx: 1 }
+                ];
+            }
+        }
+
+        function leaveRoomToSetup() {
+            closeP2PRoom(false);
+            clearInterval(state.spectatorTimerInterval);
+            clearInterval(state.turn.timerInterval);
+            stopConfetti();
+            closeConfirmModal();
+            state.isHost = true;
+            state.gameMode = 'single';
+            state.myTeamId = null;
+            state.roomCode = null;
+            state.lastKnownTurnPhase = null;
+            ensureDefaultLocalTeams();
+            updateRoomHeaderUI();
+            switchSetupTab('single');
+            renderTeamsSetup();
+            showScreen('screen-setup');
+        }
+
+        /**
+         * Setup Screen Logic
+         */
+        function renderTeamsSetup() {
+            const container = document.getElementById('teams-container');
+            container.innerHTML = '';
+
+            const defaultLabels = ['קבוצה א׳', 'קבוצה ב׳', 'קבוצה ג׳', 'קבוצה ד׳'];
+
+            state.teams.forEach((team, index) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2.5';
+                row.innerHTML = `
+                    <div class="w-9 h-9 rounded-xl ${color.bg} text-white font-display font-black flex items-center justify-center shrink-0 shadow-sm">
+                        ${index + 1}
+                    </div>
+                    <input 
+                        type="text" 
+                        value="${escapeHtml(team.name)}" 
+                        placeholder="${defaultLabels[index] || 'שם קבוצה'}"
+                        maxlength="22"
+                        onchange="updateTeamName('${escapeHtml(String(team.id))}', this.value)"
+                        class="flex-1 bg-cream border border-slate-200 focus:border-teal focus:bg-white rounded-2xl px-4 py-2.5 font-bold text-ink outline-none transition"
+                    />
+                    ${state.teams.length > 2 ? `
+                        <button onclick="removeTeam('${escapeHtml(String(team.id))}')" class="p-2.5 rounded-xl text-slate-400 hover:text-coral hover:bg-coral-light/50 transition" title="הסר קבוצה">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    ` : ''}
+                `;
+                container.appendChild(row);
+            });
+
+            const addBtn = document.getElementById('btn-add-team');
+            addBtn.classList.toggle('hidden', state.teams.length >= 4);
+        }
+
+        function addTeam() {
+            if (state.teams.length >= 4) return;
+            const names = ['קבוצה א׳', 'קבוצה ב׳', 'קבוצה ג׳', 'קבוצה ד׳'];
+            const nextIdx = state.teams.length;
+            state.teams.push({
+                id: Date.now(),
+                name: names[nextIdx] || `קבוצה ${nextIdx + 1}`,
+                score: 0,
+                colorIdx: nextIdx
+            });
+            renderTeamsSetup();
+        }
+
+        function removeTeam(id) {
+            if (state.teams.length <= 2) return;
+            state.teams = state.teams.filter(t => String(t.id) !== String(id));
+            renderTeamsSetup();
+        }
+
+        function updateTeamName(id, newName) {
+            const team = state.teams.find(t => String(t.id) === String(id));
+            if (team) {
+                team.name = newName.trim() || 'קבוצה ללא שם';
+            }
+        }
+
+        function selectCategory(cat) {
+            state.settings.category = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                const isSelected = btn.dataset.cat === cat;
+                btn.classList.toggle('border-teal', isSelected);
+                btn.classList.toggle('bg-teal-light/40', isSelected);
+                btn.classList.toggle('border-slate-200', !isSelected);
+                const title = btn.querySelector('div:first-child');
+                title.classList.toggle('text-teal-dark', isSelected);
+            });
+        }
+
+        function selectDuration(dur) {
+            state.settings.duration = dur;
+            document.querySelectorAll('.dur-btn').forEach(btn => {
+                const isSelected = Number(btn.dataset.dur) === dur;
+                btn.classList.toggle('bg-white', isSelected);
+                btn.classList.toggle('text-ink', isSelected);
+                btn.classList.toggle('shadow-sm', isSelected);
+                btn.classList.toggle('text-slate-600', !isSelected);
+            });
+        }
+
+        function selectTarget(target) {
+            state.settings.targetScore = target;
+            document.querySelectorAll('.target-btn').forEach(btn => {
+                const isSelected = Number(btn.dataset.target) === target;
+                btn.classList.toggle('bg-white', isSelected);
+                btn.classList.toggle('text-ink', isSelected);
+                btn.classList.toggle('shadow-sm', isSelected);
+                btn.classList.toggle('text-slate-600', !isSelected);
+            });
+        }
+
+        function toggleSkipPenalty() {
+            state.settings.skipPenalty = !state.settings.skipPenalty;
+            const btn = document.getElementById('toggle-penalty');
+            const knob = document.getElementById('toggle-penalty-knob');
+            btn.setAttribute('aria-checked', state.settings.skipPenalty);
+            
+            if (state.settings.skipPenalty) {
+                btn.classList.remove('bg-slate-300');
+                btn.classList.add('bg-coral');
+                knob.classList.add('-translate-x-6');
+            } else {
+                btn.classList.remove('bg-coral');
+                btn.classList.add('bg-slate-300');
+                knob.classList.remove('-translate-x-6');
+            }
+        }
+
+        /**
+         * Word Deck Management (Non-repeating shuffle)
+         */
+        function buildDeck() {
+            let pool = [];
+            const cat = state.settings.category;
+
+            if (cat === 'mixed') {
+                ['family', 'classic', 'challenging'].forEach(c => {
+                    WORD_BANK[c].forEach(w => pool.push({ word: w, category: CATEGORY_LABELS[c] }));
+                });
+            } else {
+                WORD_BANK[cat].forEach(w => pool.push({ word: w, category: CATEGORY_LABELS[cat] }));
+            }
+
+            // Fisher-Yates shuffle
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            state.deck = pool;
+        }
+
+        function drawNextWord() {
+            if (state.deck.length === 0) {
+                buildDeck();
+            }
+            return state.deck.pop();
+        }
+
+        /**
+         * Game Flow: Start Game (Single-Device) & Pre-Turn
+         */
+        async function startGame() {
+            initAudio();
+            const startBtn = document.getElementById('btn-start-host');
+            const originalHtml = startBtn.innerHTML;
+            startBtn.disabled = true;
+            startBtn.innerHTML = `<span>פותח משחק...</span>`;
+
+            try {
+                // Ensure team names are synced
+                const inputs = document.querySelectorAll('#teams-container input');
+                inputs.forEach((inp, idx) => {
+                    if (state.teams[idx]) {
+                        state.teams[idx].name = inp.value.trim() || `קבוצה ${idx + 1}`;
+                        state.teams[idx].score = 0;
+                    }
+                });
+
+                state.gameMode = 'single';
+                state.isHost = true;
+                state.myTeamId = null;
+                state.currentTeamIndex = 0;
+                state.roundNumber = 1;
+                state.turn.wordsLog = [];
+                state.turn.roundEndTime = null;
+                state.lastKnownTurnPhase = null;
+                state.lastKnownWordsCount = 0;
+
+                if (isP2PAvailable()) {
+                    try {
+                        state.roomCode = await openHostPeerRoom(4500);
+                    } catch (err) {
+                        console.warn('Single-device live spectator room unavailable (playing offline):', err);
+                        state.roomCode = null;
+                    }
+                } else {
+                    state.roomCode = null;
+                }
+
+                updateRoomHeaderUI();
+                buildDeck();
+                await preparePreTurn();
+            } finally {
+                startBtn.disabled = false;
+                startBtn.innerHTML = originalHtml;
+            }
+        }
+
+        function renderPreTurnUI() {
+            const activeTeam = state.teams[state.currentTeamIndex];
+            const color = TEAM_COLORS[activeTeam.colorIdx % TEAM_COLORS.length];
+            const onStealSq = isStealSquare(activeTeam.score, state.settings.targetScore);
+
+            document.getElementById('round-number').textContent = state.roundNumber;
+            const subtitleEl = document.getElementById('preturn-subtitle');
+            subtitleEl.textContent = state.gameMode === 'multi'
+                ? 'הגיע התור של הקבוצה שלכם!'
+                : 'העבירו את המכשיר למסביר/ה של';
+
+            const teamTitle = document.getElementById('active-team-name');
+            teamTitle.textContent = activeTeam.name;
+            teamTitle.className = `font-display font-black text-4xl sm:text-5xl ${color.text} tracking-tight py-1`;
+
+            document.getElementById('preturn-duration').textContent = state.settings.duration;
+            document.getElementById('preturn-target').textContent = state.settings.targetScore;
+
+            // Toggle Steal Station 5-Card Banner vs Normal Timer Banner
+            const heroCard = document.getElementById('preturn-hero-card');
+            const stealAlert = document.getElementById('preturn-steal-alert');
+            const normalDesc = document.getElementById('preturn-normal-desc');
+            const startBtn = document.getElementById('btn-start-turn');
+
+            if (onStealSq) {
+                heroCard.classList.remove('border-slate-100');
+                heroCard.classList.add('border-amber');
+                stealAlert.classList.remove('hidden');
+                normalDesc.classList.add('hidden');
+                startBtn.textContent = 'התחל תחנת גניבה (5 כרטיסיות)! ⭐';
+                startBtn.className = 'w-full py-5 rounded-3xl bg-amber hover:bg-amber-dark text-ink font-display font-black text-xl sm:text-2xl shadow-lg shadow-amber/30 btn-3d';
+            } else {
+                heroCard.classList.add('border-slate-100');
+                heroCard.classList.remove('border-amber');
+                stealAlert.classList.add('hidden');
+                normalDesc.classList.remove('hidden');
+                startBtn.textContent = 'התחל סיבוב! 🚀';
+                startBtn.className = 'w-full py-5 rounded-3xl bg-teal hover:bg-teal-dark text-white font-display font-black text-2xl shadow-lg shadow-teal/30 btn-3d';
+            }
+
+            renderScoreBars('preturn-scoreboard');
+        }
+
+        async function preparePreTurn() {
+            state.turn.wordsLog = [];
+            state.turn.roundEndTime = null;
+            state.turn.isStealStationMode = false;
+            state.turn.stationCardIndex = 0;
+
+            await syncRoomState('preturn', state.isHost && currentUser ? { hostId: currentUser.uid } : {});
+
+            if (isMyTurnToControl()) {
+                renderPreTurnUI();
+                showScreen('screen-preturn');
+            }
+        }
+
+        function renderScoreBars(containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            const target = state.settings.targetScore;
+
+            // Visual Steal-Station Board Track Strip
+            const trackWrapper = document.createElement('div');
+            trackWrapper.className = 'bg-cream border border-slate-200/80 rounded-2xl p-3 space-y-2';
+
+            const squaresHtml = [];
+            for (let sq = 1; sq <= target; sq++) {
+                const isSteal = isStealSquare(sq, target);
+                const isFinish = sq === target;
+                const teamsHere = state.teams.filter(t => Math.min(target, t.score) === sq);
+
+                let bgClass = 'bg-white border-slate-200 text-slate-400';
+                let label = sq;
+                if (isFinish) {
+                    bgClass = 'bg-coral text-white border-coral font-black';
+                    label = '🏆';
+                } else if (isSteal) {
+                    bgClass = 'bg-amber-light border-amber text-amber-dark font-black';
+                    label = '⭐';
+                }
+
+                const dotsHtml = teamsHere.map(t => {
+                    const c = TEAM_COLORS[t.colorIdx % TEAM_COLORS.length];
+                    return `<span class="w-2.5 h-2.5 rounded-full ${c.bg} ring-2 ring-white shadow-sm" title="${escapeHtml(t.name)}"></span>`;
+                }).join('');
+
+                squaresHtml.push(`
+                    <div class="relative flex flex-col items-center justify-center h-8 rounded-lg border text-[10px] ${bgClass}" title="${isSteal ? `משבצת ${sq}: תחנת גניבה (5 כרטיסיות)` : `משבצת ${sq}`}">
+                        <span>${label}</span>
+                        ${dotsHtml ? `<div class="absolute -bottom-1.5 flex items-center gap-0.5">${dotsHtml}</div>` : ''}
+                    </div>
+                `);
+            }
+
+            const colsCount = target <= 20 ? 10 : target <= 30 ? 10 : 10;
+            trackWrapper.innerHTML = `
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                    <span>מסלול הלוח (⭐ = תחנת גניבה של 5 כרטיסיות)</span>
+                    <span>התחלה: 0</span>
+                </div>
+                <div class="grid grid-cols-${colsCount} gap-1.5 pt-0.5 pb-1">
+                    ${squaresHtml.join('')}
+                </div>
+            `;
+            container.appendChild(trackWrapper);
+
+            state.teams.forEach((team, idx) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const pct = Math.max(0, Math.min(100, (team.score / target) * 100));
+                const isCurrent = idx === state.currentTeamIndex;
+                const onStealSq = isStealSquare(team.score, target);
+
+                const row = document.createElement('div');
+                row.className = `p-2.5 rounded-2xl ${isCurrent ? 'bg-cream border border-slate-200' : ''}`;
+                row.innerHTML = `
+                    <div class="flex items-center justify-between text-sm font-bold mb-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="w-2.5 h-2.5 rounded-full ${color.bg}"></span>
+                            <span class="text-ink">${escapeHtml(team.name)}</span>
+                            ${onStealSq ? '<span class="text-[11px] bg-amber text-ink px-2 py-0.5 rounded-full font-black">⭐ תחנת גניבה</span>' : ''}
+                            ${isCurrent ? '<span class="text-[11px] bg-white px-2 py-0.5 rounded-full text-slate-500 border border-slate-200">תורם עכשיו</span>' : ''}
+                        </div>
+                        <span class="font-display font-black text-base ${color.text}">${team.score} / ${target}</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${color.bg} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        /**
+         * Active Turn Logic (Standard Timed Mode OR 5-Card Steal Station Mode)
+         */
+        function startTurn() {
+            initAudio();
+            const activeTeam = state.teams[state.currentTeamIndex];
+            const color = TEAM_COLORS[activeTeam.colorIdx % TEAM_COLORS.length];
+            const isStation = isStealSquare(activeTeam.score, state.settings.targetScore);
+
+            state.turn.isLastWordMode = false;
+            state.turn.isStealStationMode = isStation;
+            state.turn.stationCardIndex = 0;
+            state.turn.wordsLog = [];
+
+            document.getElementById('turn-team-name').textContent = activeTeam.name;
+            document.getElementById('turn-team-badge').className = `w-3 h-3 rounded-full ${color.bg}`;
+
+            if (isStation) {
+                // 5-Card Steal Station Mode (No countdown timer, 5 open cards for all teams)
+                clearInterval(state.turn.timerInterval);
+                state.turn.roundEndTime = null;
+
+                document.getElementById('turn-live-score-box').classList.add('hidden');
+                document.getElementById('timer-box').classList.add('hidden');
+                document.getElementById('timer-bar-wrapper').classList.add('hidden');
+
+                const stationBox = document.getElementById('station-counter-box');
+                stationBox.classList.remove('hidden');
+                stationBox.classList.add('flex');
+                document.getElementById('station-card-progress').textContent = '1 / 5';
+
+                const banner = document.getElementById('last-word-banner');
+                banner.textContent = '⭐ תחנת גניבה! כרטיסייה 1 מתוך 5 - כולם יכולים לנחש!';
+                banner.classList.remove('hidden', 'animate-bounce');
+
+                document.getElementById('standard-controls').classList.add('hidden');
+                document.getElementById('keyboard-hint-text').classList.add('hidden');
+                document.getElementById('word-card').classList.add('border-amber', 'bg-amber-light/20');
+
+                renderStealTeamButtons(true);
+                presentNextWord();
+                showScreen('screen-turn');
+                syncRoomState('stealstation');
+                return;
+            }
+
+            // Standard Timed Turn Mode
+            state.turn.timeLeft = state.settings.duration;
+            state.turn.roundEndTime = Date.now() + (state.settings.duration * 1000);
+
+            document.getElementById('turn-live-score-box').classList.remove('hidden');
+            document.getElementById('timer-box').classList.remove('hidden');
+            document.getElementById('timer-bar-wrapper').classList.remove('hidden');
+            document.getElementById('station-counter-box').classList.add('hidden');
+            document.getElementById('station-counter-box').classList.remove('flex');
+
+            document.getElementById('skip-btn-subtext').textContent = state.settings.skipPenalty ? '(-1 נקודה)' : '(0 נקודות)';
+            
+            document.getElementById('last-word-banner').classList.add('hidden');
+            document.getElementById('standard-controls').classList.remove('hidden');
+            document.getElementById('steal-controls').classList.add('hidden');
+            document.getElementById('keyboard-hint-text').classList.remove('hidden');
+            document.getElementById('word-card').classList.remove('border-amber', 'bg-amber-light/20');
+
+            updateTurnLiveScore();
+            updateTimerUI();
+            presentNextWord();
+            showScreen('screen-turn');
+
+            // Sync turn start & roundEndTime to spectators
+            syncRoomState('turn');
+
+            // Start countdown anchored to roundEndTime
+            clearInterval(state.turn.timerInterval);
+            state.turn.timerInterval = setInterval(() => {
+                const remainingMs = state.turn.roundEndTime - Date.now();
+                const nextSec = Math.max(0, Math.ceil(remainingMs / 1000));
+
+                if (nextSec !== state.turn.timeLeft) {
+                    state.turn.timeLeft = nextSec;
+                    updateTimerUI();
+
+                    if (state.turn.timeLeft <= 10 && state.turn.timeLeft > 0) {
+                        playSound('tick');
+                    }
+
+                    if (state.turn.timeLeft <= 0) {
+                        clearInterval(state.turn.timerInterval);
+                        enterLastWordMode();
+                    }
+                }
+            }, 200);
+        }
+
+        function updateTimerUI() {
+            const t = Math.max(0, state.turn.timeLeft);
+            const total = state.settings.duration;
+            const pct = (t / total) * 100;
+
+            const display = document.getElementById('timer-display');
+            const box = document.getElementById('timer-box');
+            const bar = document.getElementById('timer-progress');
+
+            display.textContent = t;
+            bar.style.width = `${pct}%`;
+
+            if (t <= 10) {
+                box.className = 'flex items-center gap-1.5 bg-coral text-white px-3.5 py-1 rounded-2xl animate-pulse-fast';
+                bar.className = 'h-full bg-coral transition-all duration-200 ease-linear rounded-full';
+            } else {
+                box.className = 'flex items-center gap-1.5 bg-teal-light text-teal-dark px-3.5 py-1 rounded-2xl transition-colors';
+                bar.className = 'h-full bg-teal transition-all duration-200 ease-linear rounded-full';
+            }
+        }
+
+        function presentNextWord() {
+            const nextObj = drawNextWord();
+            state.turn.currentWordObj = nextObj;
+
+            const card = document.getElementById('word-card');
+            const wordEl = document.getElementById('current-word');
+            const catEl = document.getElementById('word-category-tag');
+
+            // Trigger subtle pop animation
+            wordEl.classList.remove('animate-pop-in');
+            void wordEl.offsetWidth; // force reflow
+            wordEl.classList.add('animate-pop-in');
+
+            wordEl.textContent = nextObj.word;
+            catEl.textContent = nextObj.category;
+        }
+
+        function handleWordAction(action) {
+            if (state.turn.isLastWordMode || state.turn.isStealStationMode || !state.turn.currentWordObj) return;
+
+            state.turn.wordsLog.push({
+                word: state.turn.currentWordObj.word,
+                category: state.turn.currentWordObj.category,
+                status: action // 'correct' or 'skip'
+            });
+
+            if (action === 'correct') {
+                playSound('correct');
+            } else {
+                playSound('skip');
+                const card = document.getElementById('word-card');
+                card.classList.remove('animate-shake');
+                void card.offsetWidth;
+                card.classList.add('animate-shake');
+            }
+
+            updateTurnLiveScore();
+            presentNextWord();
+
+            // Immediately reveal the answered/skipped word in the live spectator feed
+            syncRoomState('turn');
+        }
+
+        function calculateTurnNetScore() {
+            const activeTeamId = state.teams[state.currentTeamIndex].id;
+            let net = 0;
+            state.turn.wordsLog.forEach(item => {
+                if (item.status === 'correct') net += 1;
+                else if (item.status === 'skip' && state.settings.skipPenalty) net -= 1;
+                else if (item.status === 'steal' && item.stolenByTeamId === activeTeamId) net += 1;
+            });
+            return net;
+        }
+
+        function updateTurnLiveScore() {
+            const net = calculateTurnNetScore();
+            const el = document.getElementById('turn-live-score');
+            el.textContent = net > 0 ? `+${net}` : net;
+            el.className = `font-display font-black text-xl ${net > 0 ? 'text-teal' : net < 0 ? 'text-coral' : 'text-ink'}`;
+        }
+
+        /**
+         * Helper to render team winner buttons for Last-Word & 5-Card Steal Station
+         */
+        function renderStealTeamButtons(isStation) {
+            const stealControls = document.getElementById('steal-controls');
+            const stealBtnsContainer = document.getElementById('steal-team-buttons');
+            const promptEl = document.getElementById('steal-controls-prompt');
+            const noneBtn = document.getElementById('btn-steal-none');
+
+            promptEl.textContent = isStation
+                ? `מי ניחש את כרטיסייה ${state.turn.stationCardIndex + 1} מתוך 5?`
+                : 'מי ניחש את המילה האחרונה?';
+            noneBtn.textContent = isStation
+                ? 'אף אחד לא ניחש / דלג לכרטיסייה הבאה'
+                : 'אף אחד לא ניחש (סיום סיבוב)';
+
+            stealBtnsContainer.innerHTML = '';
+
+            state.teams.forEach((team, idx) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const isActive = idx === state.currentTeamIndex;
+                const btn = document.createElement('button');
+                btn.className = `py-3.5 px-3 rounded-2xl ${color.bg} text-white font-display font-bold text-base shadow-md btn-3d flex flex-col items-center justify-center`;
+                btn.innerHTML = `
+                    <span class="truncate max-w-full">${escapeHtml(team.name)}</span>
+                    <span class="text-[11px] opacity-90 font-sans">${isActive ? 'הקבוצה המסבירה (+1)' : 'ניחשה ראשונה! (+1)'}</span>
+                `;
+                btn.onclick = () => resolveLastWord(team.id);
+                stealBtnsContainer.appendChild(btn);
+            });
+
+            stealControls.classList.remove('hidden');
+        }
+
+        /**
+         * Last Word / Steal Mode when timer hits 0
+         */
+        function enterLastWordMode() {
+            state.turn.isLastWordMode = true;
+            playSound('buzzer');
+
+            const banner = document.getElementById('last-word-banner');
+            banner.textContent = '⏰ נגמר הזמן! מילה אחרונה - כולם יכולים לנחש!';
+            banner.classList.remove('hidden');
+            banner.classList.add('animate-bounce');
+
+            document.getElementById('standard-controls').classList.add('hidden');
+            document.getElementById('word-card').classList.add('border-amber', 'bg-amber-light/20');
+
+            renderStealTeamButtons(false);
+            syncRoomState('lastword');
+        }
+
+        function resolveLastWord(winningTeamId) {
+            if (!state.turn.currentWordObj) return;
+
+            if (winningTeamId !== null) {
+                playSound('correct');
+                const activeTeam = state.teams[state.currentTeamIndex];
+                if (winningTeamId === activeTeam.id) {
+                    state.turn.wordsLog.push({
+                        word: state.turn.currentWordObj.word,
+                        category: state.turn.currentWordObj.category,
+                        status: 'correct'
+                    });
+                } else {
+                    state.turn.wordsLog.push({
+                        word: state.turn.currentWordObj.word,
+                        category: state.turn.currentWordObj.category,
+                        status: 'steal',
+                        stolenByTeamId: winningTeamId
+                    });
+                }
+            } else {
+                playSound('skip');
+                state.turn.wordsLog.push({
+                    word: state.turn.currentWordObj.word,
+                    category: state.turn.currentWordObj.category,
+                    status: 'none'
+                });
+            }
+
+            // If in 5-Card Steal Station mode, continue until all 5 cards are played!
+            if (state.turn.isStealStationMode) {
+                state.turn.stationCardIndex += 1;
+                if (state.turn.stationCardIndex < 5) {
+                    const cardNum = state.turn.stationCardIndex + 1;
+                    document.getElementById('station-card-progress').textContent = `${cardNum} / 5`;
+                    document.getElementById('last-word-banner').textContent = `⭐ תחנת גניבה! כרטיסייה ${cardNum} מתוך 5 - כולם יכולים לנחש!`;
+                    document.getElementById('steal-controls-prompt').textContent = `מי ניחש את כרטיסייה ${cardNum} מתוך 5?`;
+                    presentNextWord();
+                    syncRoomState('stealstation');
+                    return;
+                }
+            }
+
+            state.turn.currentWordObj = null;
+            openReviewScreen();
+        }
+
+        /**
+         * End-of-Turn Review Screen (Editable Word Outcomes)
+         */
+        function openReviewScreen() {
+            const activeTeam = state.teams[state.currentTeamIndex];
+            document.getElementById('review-team-name').textContent = activeTeam.name;
+            document.getElementById('review-target').textContent = state.settings.targetScore;
+
+            renderReviewList();
+            showScreen('screen-review');
+            syncRoomState('review');
+        }
+
+        function renderReviewList() {
+            const list = document.getElementById('review-words-list');
+            list.innerHTML = '';
+
+            if (state.turn.wordsLog.length === 0) {
+                list.innerHTML = `<div class="text-center text-slate-400 py-6 text-sm">לא שוחקו מילים בסיבוב זה</div>`;
+            }
+
+            state.turn.wordsLog.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.onclick = () => cycleWordStatus(idx);
+                row.className = 'flex items-center justify-between p-3 rounded-2xl bg-cream hover:bg-sand/80 cursor-pointer transition border border-slate-200/70';
+
+                let badgeHtml = '';
+                if (item.status === 'correct') {
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-teal text-white font-display font-bold text-xs">הצליחו (+1)</span>`;
+                } else if (item.status === 'skip') {
+                    const penText = state.settings.skipPenalty ? 'דילוג (-1)' : 'דילוג (0)';
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-coral text-white font-display font-bold text-xs">${penText}</span>`;
+                } else if (item.status === 'steal') {
+                    const thief = state.teams.find(t => t.id === item.stolenByTeamId);
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-amber text-ink font-display font-bold text-xs">גניבה: ${escapeHtml(thief ? thief.name : '')} (+1)</span>`;
+                } else {
+                    badgeHtml = `<span class="px-3 py-1 rounded-xl bg-slate-300 text-slate-700 font-display font-bold text-xs">ללא ניקוד (0)</span>`;
+                }
+
+                row.innerHTML = `
+                    <div class="font-bold text-ink text-base">${escapeHtml(item.word)}</div>
+                    <div class="flex items-center gap-2">
+                        ${badgeHtml}
+                        <span class="text-slate-400 text-xs">✎</span>
+                    </div>
+                `;
+                list.appendChild(row);
+            });
+
+            // Update net score display & preview scoreboard
+            const net = calculateTurnNetScore();
+            const netEl = document.getElementById('review-net-score');
+            netEl.textContent = net > 0 ? `+${net}` : net;
+            netEl.className = `font-display font-black text-2xl ${net > 0 ? 'text-teal' : net < 0 ? 'text-coral' : 'text-ink'}`;
+
+            renderPreviewScoreboard();
+        }
+
+        function cycleWordStatus(index) {
+            const item = state.turn.wordsLog[index];
+            if (!item) return;
+
+            // Cycle through: correct -> skip -> none -> correct
+            if (item.status === 'correct') {
+                item.status = 'skip';
+            } else if (item.status === 'skip') {
+                item.status = 'none';
+            } else {
+                item.status = 'correct';
+                delete item.stolenByTeamId;
+            }
+            renderReviewList();
+            syncRoomState('review');
+        }
+
+        function renderPreviewScoreboard() {
+            const container = document.getElementById('review-scoreboard');
+            container.innerHTML = '';
+            const target = state.settings.targetScore;
+            const activeTeam = state.teams[state.currentTeamIndex];
+
+            // Calculate temporary scores including current turn log
+            const tempScores = state.teams.map(t => {
+                let delta = 0;
+                state.turn.wordsLog.forEach(item => {
+                    if (t.id === activeTeam.id) {
+                        if (item.status === 'correct') delta += 1;
+                        if (item.status === 'skip' && state.settings.skipPenalty) delta -= 1;
+                    }
+                    if (item.status === 'steal' && item.stolenByTeamId === t.id) {
+                        delta += 1;
+                    }
+                });
+                return { ...t, previewScore: Math.max(0, t.score + delta), delta };
+            });
+
+            tempScores.forEach(team => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const pct = Math.max(0, Math.min(100, (team.previewScore / target) * 100));
+                const deltaStr = team.delta > 0 ? `(+${team.delta})` : team.delta < 0 ? `(${team.delta})` : '';
+                const landsOnSteal = isStealSquare(team.previewScore, target);
+
+                const row = document.createElement('div');
+                row.innerHTML = `
+                    <div class="flex items-center justify-between text-sm font-bold mb-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-ink">${escapeHtml(team.name)} <span class="text-xs text-slate-400">${deltaStr}</span></span>
+                            ${landsOnSteal ? '<span class="text-[11px] bg-amber text-ink px-2 py-0.5 rounded-full font-black">⭐ נוחתים על תחנת גניבה!</span>' : ''}
+                        </div>
+                        <span class="font-display font-black text-base ${color.text}">${team.previewScore} / ${target}</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${color.bg} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        async function proceedAfterReview() {
+            const activeTeam = state.teams[state.currentTeamIndex];
+
+            // Commit turn scores permanently
+            state.teams.forEach(team => {
+                let delta = 0;
+                state.turn.wordsLog.forEach(item => {
+                    if (team.id === activeTeam.id) {
+                        if (item.status === 'correct') delta += 1;
+                        if (item.status === 'skip' && state.settings.skipPenalty) delta -= 1;
+                    }
+                    if (item.status === 'steal' && item.stolenByTeamId === team.id) {
+                        delta += 1;
+                    }
+                });
+                team.score = Math.max(0, team.score + delta);
+            });
+
+            // Check Victory Condition
+            const target = state.settings.targetScore;
+            const potentialWinners = state.teams.filter(t => t.score >= target);
+
+            if (potentialWinners.length > 0) {
+                // Sort highest score first
+                potentialWinners.sort((a, b) => b.score - a.score);
+                const winner = potentialWinners[0];
+                document.getElementById('victory-host-actions').classList.toggle('hidden', !state.isHost);
+                document.getElementById('victory-spectator-actions').classList.toggle('hidden', state.isHost);
+                showVictoryScreen(winner);
+                state.lastKnownTurnPhase = 'victory';
+                await syncRoomState('victory', { winnerId: winner.id });
+                return;
+            }
+
+            // Advance to next team
+            state.currentTeamIndex = (state.currentTeamIndex + 1) % state.teams.length;
+            if (state.currentTeamIndex === 0) {
+                state.roundNumber++;
+            }
+
+            await preparePreTurn();
+        }
+
+        /**
+         * Victory Screen & Confetti
+         */
+        function showVictoryScreen(winner) {
+            playSound('victory');
+            document.getElementById('winner-team-name').textContent = winner.name;
+
+            const standingsContainer = document.getElementById('victory-standings');
+            standingsContainer.innerHTML = '';
+
+            const sorted = [...state.teams].sort((a, b) => b.score - a.score);
+            sorted.forEach((team, idx) => {
+                const color = TEAM_COLORS[team.colorIdx % TEAM_COLORS.length];
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '🏅';
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between p-3 rounded-2xl ${idx === 0 ? 'bg-amber-light/60 border border-amber' : 'bg-cream'}`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 font-bold">
+                        <span class="text-xl">${medal}</span>
+                        <span class="text-ink">${escapeHtml(team.name)}</span>
+                    </div>
+                    <span class="font-display font-black text-xl ${color.text}">${team.score} נק׳</span>
+                `;
+                standingsContainer.appendChild(row);
+            });
+
+            showScreen('screen-victory');
+            launchConfetti();
+        }
+
+        async function rematchSameSettings() {
+            stopConfetti();
+            state.teams.forEach(t => t.score = 0);
+            state.currentTeamIndex = 0;
+            state.roundNumber = 1;
+            buildDeck();
+            await preparePreTurn();
+        }
+
+        function resetToSetup() {
+            clearInterval(state.turn.timerInterval);
+            clearInterval(state.spectatorTimerInterval);
+            closeP2PRoom(true);
+            stopConfetti();
+            closeConfirmModal();
+            state.isHost = true;
+            state.gameMode = 'single';
+            state.myTeamId = null;
+            state.roomCode = null;
+            state.lastKnownTurnPhase = null;
+            ensureDefaultLocalTeams();
+            updateRoomHeaderUI();
+            switchSetupTab('single');
+            renderTeamsSetup();
+            showScreen('screen-setup');
+        }
+
+        /**
+         * Lightweight Canvas Confetti Animation
+         */
+        let confettiAnimId = null;
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#FF5A5F', '#00A699', '#FFB400', '#6366F1', '#EC4899'];
+            const pieces = Array.from({ length: 110 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                w: Math.random() * 10 + 6,
+                h: Math.random() * 6 + 4,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vy: Math.random() * 3 + 2,
+                vx: Math.random() * 2 - 1,
+                angle: Math.random() * 360,
+                spin: Math.random() * 6 - 3
+            }));
+
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.y += p.vy;
+                    p.x += p.vx;
+                    p.angle += p.spin;
+                    if (p.y > canvas.height) {
+                        p.y = -10;
+                        p.x = Math.random() * canvas.width;
+                    }
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.angle * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                confettiAnimId = requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        function stopConfetti() {
+            if (confettiAnimId) {
+                cancelAnimationFrame(confettiAnimId);
+                confettiAnimId = null;
+            }
+        }
+
+        /**
+         * Keyboard Shortcuts for Desktop Play
+         */
+        document.addEventListener('keydown', (e) => {
+            const turnScreen = document.getElementById('screen-turn');
+            if (turnScreen.classList.contains('hidden') || state.turn.isLastWordMode || state.turn.isStealStationMode) return;
+
+            if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                handleWordAction('correct');
+            } else if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') {
+                e.preventDefault();
+                handleWordAction('skip');
+            }
+        });
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Expose functions to global window for inline HTML handlers inside module scope
+        Object.assign(window, {
+            switchSetupTab,
+            selectJoinRole,
+            handleHostStartClick,
+            createMultiDeviceLobby,
+            addLocalTeamInLobby,
+            startMultiDeviceMatch,
+            toggleRulesModal,
+            toggleMute,
+            confirmExitGame,
+            closeConfirmModal,
+            executeExitRoom,
+            copyRoomCode,
+            shareRoomLink,
+            joinExistingRoom,
+            leaveRoomToSetup,
+            addTeam,
+            removeTeam,
+            updateTeamName,
+            selectCategory,
+            selectDuration,
+            selectTarget,
+            toggleSkipPenalty,
+            startGame,
+            startTurn,
+            handleWordAction,
+            resolveLastWord,
+            cycleWordStatus,
+            proceedAfterReview,
+            rematchSameSettings,
+            resetToSetup
+        });
+
+        // Initialize on load (and support direct ?room=XXXX invite links)
+        window.onload = () => {
+            renderTeamsSetup();
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = (params.get('room') || '').trim();
+            if (/^\d{4}$/.test(roomParam)) {
+                switchSetupTab('join');
+                const codeInput = document.getElementById('join-code-input');
+                if (codeInput) codeInput.value = roomParam;
+                showToast(`קוד חדר ${roomParam} הוזן אוטומטית! בחרו תפקיד והצטרפו 🔗`);
+            } else {
+                switchSetupTab('single');
+            }
+        };
+    </script>
+</body>
+</html>
