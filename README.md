@@ -12,6 +12,7 @@ https://itaimarts.github.io/word_escape/
   - **Zero-config fallback (PeerJS WebRTC):** Works automatically out of the box when `firebase-config.js` is left `null`.
 - **360+ curated Hebrew words** across Family, Classic, Challenging, and Mixed categories.
 - **Steal Stations (`תחנות גניבה`) & Last-Word Steal** mechanics with editable end-of-turn review and built-in Web Audio sound effects.
+- **Installable Progressive Web App (PWA)**: Install directly to your home screen on Android, iOS/iPadOS, or desktop with app icons, standalone full-screen experience, quick-launch shortcuts, and offline support for single-device play.
 
 ## Enabling Resilient Multi-Device Mode (Free Firebase Spark Plan)
 
