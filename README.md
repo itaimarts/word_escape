@@ -10,7 +10,7 @@ https://itaimarts.github.io/word_escape/
 - **Dual-mode realtime sync**:
   - **Resilient mode (Firebase Firestore + Anonymous Auth):** Survives phone screen lock, page refreshes (auto-rejoin), and strict cellular NATs.
   - **Zero-config fallback (PeerJS WebRTC):** Works automatically out of the box when `firebase-config.js` is left `null`.
-- **360+ curated Hebrew words** across Family, Classic, Challenging, and Mixed categories.
+- **1,900+ curated Hebrew words** across Family, Classic, Challenging, and Mixed categories, with a synchronized non-repeating deck across turns, devices, refreshes, and rematches.
 - **Steal Stations (`תחנות גניבה`) & Last-Word Steal** mechanics with editable end-of-turn review and built-in Web Audio sound effects.
 - **Installable Progressive Web App (PWA)**: Install directly to your home screen on Android, iOS/iPadOS, or desktop with app icons, standalone full-screen experience, quick-launch shortcuts, and offline support for single-device play.
 
